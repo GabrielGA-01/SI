@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 
 
+EXTENSOES_IMAGEM = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
+
 COLUNAS_SEGMENTOS = [
     "image_id",
     "label",
@@ -291,7 +293,11 @@ def rodar_analise_geometria(
         if not pasta.is_dir():
             print(f"[Geometria] Aviso: pasta não encontrada -> {pasta}", flush=True)
             continue
-        arquivos = sorted(list(pasta.glob("*.tif")) + list(pasta.glob("*.tiff")))
+        arquivos = sorted(
+            arquivo
+            for arquivo in pasta.rglob("*")
+            if arquivo.is_file() and arquivo.suffix.lower() in EXTENSOES_IMAGEM
+        )
         arquivos_por_pasta.append((label, arquivos))
         total_imagens += len(arquivos)
 

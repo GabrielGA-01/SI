@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 
 
+EXTENSOES_IMAGEM = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
+
 COLUNAS_RUIDO = [
     "image_id",
     "label",
@@ -133,7 +135,11 @@ def rodar_analise_frequencia(
         if not pasta.is_dir():
             print(f"[Frequência] Aviso: pasta não encontrada -> {pasta}", flush=True)
             continue
-        arquivos = sorted(list(pasta.glob("*.tif")) + list(pasta.glob("*.tiff")))
+        arquivos = sorted(
+            arquivo
+            for arquivo in pasta.rglob("*")
+            if arquivo.is_file() and arquivo.suffix.lower() in EXTENSOES_IMAGEM
+        )
         arquivos_por_fonte.append((label, arquivos))
         total_imagens += len(arquivos)
         if salvar_mapas:

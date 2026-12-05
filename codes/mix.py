@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 
 
+EXTENSOES_IMAGEM = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
+
 COLUNAS_BORDAS = [
     "image_id",
     "label",
@@ -80,9 +82,26 @@ def _extrair_residuo_prnu(gray_f32: np.ndarray) -> np.ndarray:
 
 
 def _estimar_referencia_prnu_por_resolucao(
-    residuos: list[np.ndarray],
+    residuos: list[np.ndarray] | dict[tuple[int, int], np.ndarray],
+    contagens: dict[tuple[int, int], int] | None = None,
 ) -> dict[tuple[int, int], np.ndarray]:
-    """Estima assinaturas PRNU médias por resolução (h, w) quando há múltiplas amostras."""
+    """Estima referências por resolução a partir de resíduos ou somas acumuladas."""
+    if isinstance(residuos, dict):
+        if contagens is None:
+            raise ValueError("As contagens são obrigatórias ao fornecer somas PRNU acumuladas.")
+
+        refs_por_shape: dict[tuple[int, int], np.ndarray] = {}
+        for shape_alvo, soma in residuos.items():
+            if contagens.get(shape_alvo, 0) < 2:
+                continue
+
+            ref = soma / np.float32(contagens[shape_alvo])
+            ref -= float(np.mean(ref))
+            norma = float(np.linalg.norm(ref))
+            if norma >= 1e-6:
+                refs_por_shape[shape_alvo] = ref / norma
+        return refs_por_shape
+
     grupos_por_shape: dict[tuple[int, int], list[np.ndarray]] = {}
     for res in residuos:
         grupos_por_shape.setdefault(res.shape, []).append(res)
@@ -188,17 +207,54 @@ def rodar_analise_mista(
         if not pasta.is_dir():
             print(f"[Mista] Aviso: pasta não encontrada -> {pasta}", flush=True)
             continue
-        arquivos = sorted(list(pasta.glob("*.tif")) + list(pasta.glob("*.tiff")))
+        arquivos = sorted(
+            arquivo
+            for arquivo in pasta.rglob("*")
+            if arquivo.is_file() and arquivo.suffix.lower() in EXTENSOES_IMAGEM
+        )
         arquivos_por_fonte.append((label, arquivos))
         total_imagens += len(arquivos)
         if salvar_mapas:
             (maps_path / label).mkdir(parents=True, exist_ok=True)
 
-    # Pré-carrega imagens válidas e resíduos PRNU por fonte para estimar referência
-    dados_imagens = []
-    residuos_por_label: dict[str, list[np.ndarray]] = {}
+    # Acumula resíduos por rótulo/resolução; a segunda passagem os recalcula imagem a imagem.
+    dados_imagens: list[tuple[str, Path, str | None]] = []
+    somas_por_label: dict[str, dict[tuple[int, int], np.ndarray]] = {}
+    contagens_por_label: dict[str, dict[tuple[int, int], int]] = {}
     imagens_carregadas = 0
     inicio_lote_carregamento = time.perf_counter()
+
+    def ler_gray(img_path: Path) -> tuple[np.ndarray, np.ndarray] | None:
+        img = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
+        if img is None:
+            return None
+
+        # Preserve a radiometria 8-bit original para PRNU; outras features mantêm a normalização atual.
+        gray_prnu = None
+        if img.dtype == np.uint8:
+            if img.ndim == 2:
+                gray_prnu = img
+            else:
+                bgr_original = (
+                    img
+                    if img.shape[2] == 3
+                    else cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
+                )
+                gray_prnu = cv2.cvtColor(bgr_original, cv2.COLOR_BGR2GRAY)
+
+        if img.ndim == 2:
+            gray_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        else:
+            img_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+            bgr = img_u8 if img_u8.shape[2] == 3 else cv2.cvtColor(img_u8, cv2.COLOR_BGRA2BGR)
+            gray_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+
+        gray_prnu_f32 = (
+            gray_u8.astype(np.float32)
+            if gray_prnu is None
+            else gray_prnu.astype(np.float32)
+        )
+        return gray_u8, gray_prnu_f32
 
     def reportar_carregamento() -> None:
         nonlocal inicio_lote_carregamento
@@ -214,44 +270,49 @@ def rodar_analise_mista(
         inicio_lote_carregamento = time.perf_counter()
 
     for label, arquivos in arquivos_por_fonte:
-        residuos_por_label.setdefault(label, [])
+        somas_por_label.setdefault(label, {})
+        contagens_por_label.setdefault(label, {})
         for img_path in arquivos:
-            img = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
-            if img is None:
-                dados_imagens.append((label, img_path, None, "falha ao ler"))
+            imagem_lida = ler_gray(img_path)
+            if imagem_lida is None:
+                dados_imagens.append((label, img_path, "falha ao ler"))
                 imagens_carregadas += 1
                 reportar_carregamento()
                 continue
 
-            if img.ndim == 2:
-                gray_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-            else:
-                img_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-                bgr = img_u8 if img_u8.shape[2] == 3 else cv2.cvtColor(img_u8, cv2.COLOR_BGRA2BGR)
-                gray_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-
+            gray_u8, gray_prnu_f32 = imagem_lida
             h, w = gray_u8.shape
             if h < block_size or w < block_size:
-                dados_imagens.append((label, img_path, None, "menor que block_size"))
+                dados_imagens.append((label, img_path, "menor que block_size"))
                 imagens_carregadas += 1
                 reportar_carregamento()
                 continue
 
-            gray_f32 = gray_u8.astype(np.float32)
-            residuo_prnu = _extrair_residuo_prnu(gray_f32)
-            residuos_por_label[label].append(residuo_prnu)
-            dados_imagens.append((label, img_path, (gray_u8, gray_f32, residuo_prnu), None))
+            residuo_prnu = _extrair_residuo_prnu(gray_prnu_f32)
+            shape = residuo_prnu.shape
+            if shape in somas_por_label[label]:
+                somas_por_label[label][shape] += residuo_prnu
+                contagens_por_label[label][shape] += 1
+            else:
+                somas_por_label[label][shape] = residuo_prnu.copy()
+                contagens_por_label[label][shape] = 1
+            dados_imagens.append((label, img_path, None))
             imagens_carregadas += 1
             reportar_carregamento()
 
     # Usa referência apenas das imagens autênticas quando disponível, evitando contaminação
     # por regiões adulteradas da pasta de splicing
     # Prioriza referência autêntica por resolução, mantendo fallback para a própria fonte
-    residuos_auth = residuos_por_label.get("4cam_auth", [])
-    refs_auth_por_resolucao = _estimar_referencia_prnu_por_resolucao(residuos_auth)
+    refs_auth_por_resolucao = _estimar_referencia_prnu_por_resolucao(
+        somas_por_label.get("4cam_auth", {}),
+        contagens_por_label.get("4cam_auth", {}),
+    )
     refs_prnu_por_label: dict[str, dict[tuple[int, int], np.ndarray]] = {}
-    for label, res_list in residuos_por_label.items():
-        refs_proprias = _estimar_referencia_prnu_por_resolucao(res_list)
+    for label, somas in somas_por_label.items():
+        refs_proprias = _estimar_referencia_prnu_por_resolucao(
+            somas,
+            contagens_por_label[label],
+        )
         if label == "4cam_splc":
             refs_combinadas = dict(refs_proprias)
             refs_combinadas.update(refs_auth_por_resolucao)
@@ -278,16 +339,33 @@ def rodar_analise_mista(
         )
         inicio_lote_analise = time.perf_counter()
 
-    for label, img_path, payload, motivo_skip in dados_imagens:
+    for label, img_path, motivo_skip in dados_imagens:
         processadas += 1
 
-        if payload is None:
-            motivo = motivo_skip or "motivo não informado"
+        if motivo_skip is not None:
+            motivo = motivo_skip
             imagens_ignoradas[motivo] = imagens_ignoradas.get(motivo, 0) + 1
             reportar_analise()
             continue
 
-        gray_u8, gray_f32, residuo_prnu = payload
+        imagem_lida = ler_gray(img_path)
+        if imagem_lida is None:
+            motivo = "falha ao ler na segunda passagem"
+        else:
+            gray_u8, gray_prnu_f32 = imagem_lida
+            if gray_u8.shape[0] < block_size or gray_u8.shape[1] < block_size:
+                motivo = "menor que block_size na segunda passagem"
+            else:
+                motivo = None
+
+        if motivo is not None:
+            imagens_ignoradas[motivo] = imagens_ignoradas.get(motivo, 0) + 1
+            print(f"[Mista] Imagem ignorada ({motivo}): {img_path}", flush=True)
+            reportar_analise()
+            continue
+
+        gray_f32 = gray_u8.astype(np.float32)
+        residuo_prnu = _extrair_residuo_prnu(gray_prnu_f32)
         h, w = gray_f32.shape
         ref_prnu = refs_prnu_por_label.get(label, {}).get((h, w))
 

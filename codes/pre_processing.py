@@ -1,8 +1,20 @@
 import argparse
 from pathlib import Path
+import shutil
+import tempfile
 import time
 import numpy as np
 import pandas as pd
+
+
+ARQUIVOS_ANALISES = (
+    "ruido_haar_hh.csv",
+    "reamostragem_fft.csv",
+    "bordas_halo.csv",
+    "ruido_prnu.csv",
+    "pontos_fuga.csv",
+    "segmentos_linhas.csv",
+)
 
 
 def _sanitizar_numericos(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
@@ -167,8 +179,9 @@ def rodar_pre_processamento(
     data_dir: Path | None = None,  # Mantido para compatibilidade de assinatura com run_all.py
     salvar_dataset: bool = True,
     exibir_linhas: int = 5,
+    output_csv: Path | None = None,
 ) -> tuple[pd.DataFrame, Path]:
-    """Lê os CSVs de features, agrega por imagem e gera o dataset de modelagem."""
+    """Agrega as análises do Columbia e salva-as junto ao dataset consolidado."""
     _ = data_dir
     inicio = time.perf_counter()
 
@@ -176,9 +189,18 @@ def rodar_pre_processamento(
     project_root = script_dir.parent
     feat_path = Path(features_dir) if features_dir is not None else project_root / "analysis_results" / "features"
     feat_path.mkdir(parents=True, exist_ok=True)
+    if output_csv is not None:
+        diretorio_saida = Path(output_csv).parent
+    elif feat_path.name.casefold() == "columbia":
+        diretorio_saida = feat_path
+    else:
+        diretorio_saida = feat_path / "columbia"
+    diretorio_saida.mkdir(parents=True, exist_ok=True)
+
+    diretorio_analises = feat_path
 
     def _ler_csv(nome: str) -> pd.DataFrame:
-        caminho = feat_path / nome
+        caminho = diretorio_analises / nome
         if not caminho.is_file():
             print(f"[Pré-processamento] Aviso: arquivo não encontrado -> {caminho}", flush=True)
             return pd.DataFrame()
@@ -224,12 +246,14 @@ def rodar_pre_processamento(
         dataset = parte if dataset is None else pd.merge(dataset, parte, on=["image_id", "label"], how="outer")
 
     segs_agg = _agregar_segmentos(df_segs)
-    if not segs_agg.empty:
-        dataset = segs_agg if dataset is None else pd.merge(dataset, segs_agg, on=["image_id", "label"], how="outer")
+    dataset = segs_agg if dataset is None else pd.merge(
+        dataset, segs_agg, on=["image_id", "label"], how="outer"
+    )
 
     vp_prep = _preparar_pontos_fuga(df_vp)
-    if not vp_prep.empty:
-        dataset = vp_prep if dataset is None else pd.merge(dataset, vp_prep, on=["image_id", "label"], how="outer")
+    dataset = vp_prep if dataset is None else pd.merge(
+        dataset, vp_prep, on=["image_id", "label"], how="outer"
+    )
     if dataset is None:
         dataset = pd.DataFrame(columns=["image_id", "label", "alvo_splicing"])
     else:
@@ -257,8 +281,15 @@ def rodar_pre_processamento(
         dataset["alvo_splicing"] = dataset["label"].map(mapa_alvo)
         dataset = dataset.sort_values(["label", "image_id"]).reset_index(drop=True)
 
-    saida_csv = feat_path / "dataset_imagens_features.csv"
+    for nome in ARQUIVOS_ANALISES:
+        origem = diretorio_analises / nome
+        destino = diretorio_saida / nome
+        if origem.is_file() and origem.resolve() != destino.resolve():
+            shutil.copy2(origem, destino)
+
+    saida_csv = Path(output_csv) if output_csv is not None else diretorio_saida / "dataset_features.csv"
     if salvar_dataset:
+        saida_csv.parent.mkdir(parents=True, exist_ok=True)
         dataset.to_csv(saida_csv, index=False)
 
     duracao = time.perf_counter() - inicio
@@ -275,9 +306,124 @@ def rodar_pre_processamento(
     return dataset, saida_csv
 
 
+def rodar_pre_processamento_casia(
+    df_imagens: pd.DataFrame,
+    features_dir: Path | None = None,
+) -> pd.DataFrame:
+    """Extrai as análises CASIA e salva os seis CSVs e o dataset na pasta do CASIA."""
+    colunas_obrigatorias = {"image_id", "caminho_imagem", "label", "alvo_splicing"}
+    ausentes = sorted(colunas_obrigatorias - set(df_imagens.columns))
+    if ausentes:
+        raise ValueError(f"Manifesto CASIA sem colunas obrigatórias: {', '.join(ausentes)}")
+    if df_imagens.empty:
+        raise ValueError("O manifesto CASIA não contém imagens.")
+    if df_imagens.duplicated(subset=["image_id", "label"]).any():
+        raise ValueError("O manifesto CASIA contém image_id duplicado dentro de um rótulo.")
+
+    labels_para_fontes = {"Au": "4cam_auth", "Sp": "4cam_splc"}
+    if not set(df_imagens["label"]).issubset(labels_para_fontes):
+        raise ValueError("Os rótulos do manifesto CASIA devem ser 'Au' ou 'Sp'.")
+
+    project_root = Path(__file__).resolve().parent.parent
+    features_path = (
+        Path(features_dir)
+        if features_dir is not None
+        else project_root / "analysis_results" / "features" / "casia_v1"
+    )
+    features_path.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="casia_v1_processing_") as tmp:
+        temp_root = Path(tmp)
+        data_path = temp_root / "data"
+        maps_path = temp_root / "maps"
+
+        for label_casia, label_analise in labels_para_fontes.items():
+            pasta_destino = data_path / label_analise
+            pasta_destino.mkdir(parents=True, exist_ok=True)
+            linhas = df_imagens[df_imagens["label"] == label_casia]
+            for caminho in linhas["caminho_imagem"]:
+                origem = Path(caminho)
+                if not origem.is_file():
+                    raise FileNotFoundError(f"Imagem CASIA não encontrada: {origem}")
+                destino = pasta_destino / origem.name
+                if destino.exists() or destino.is_symlink():
+                    raise ValueError(
+                        f"Há nomes de arquivo CASIA duplicados no rótulo {label_casia}: {origem.name}"
+                    )
+                destino.symlink_to(origem.resolve())
+
+        if __package__:
+            from .frequency import rodar_analise_frequencia
+            from .geometry import rodar_analise_geometria
+            from .mix import rodar_analise_mista
+        else:
+            from frequency import rodar_analise_frequencia
+            from geometry import rodar_analise_geometria
+            from mix import rodar_analise_mista
+
+        rodar_analise_frequencia(
+            data_dir=data_path,
+            maps_dir=maps_path / "frequency",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+        rodar_analise_geometria(
+            data_dir=data_path,
+            maps_dir=maps_path / "geometry",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+        rodar_analise_mista(
+            data_dir=data_path,
+            maps_dir=maps_path / "mixed",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+
+        dataset, _ = rodar_pre_processamento(
+            features_dir=features_path,
+            output_csv=features_path / "dataset_features.csv",
+            salvar_dataset=False,
+            exibir_linhas=0,
+        )
+
+        fontes_para_labels = {fonte: label for label, fonte in labels_para_fontes.items()}
+        esperados = set(zip(
+            df_imagens["image_id"].astype(str),
+            df_imagens["label"].map(labels_para_fontes),
+        ))
+        encontrados = set(zip(
+            dataset["image_id"].astype(str),
+            dataset["label"].astype(str),
+        ))
+        faltantes = esperados - encontrados
+        extras = encontrados - esperados
+        if faltantes or extras:
+            raise ValueError(
+                "A extração CASIA não cobriu exatamente o manifesto: "
+                f"{len(faltantes)} imagens ausentes, {len(extras)} imagens inesperadas."
+            )
+
+        dataset["label"] = dataset["label"].map(fontes_para_labels)
+        dataset["alvo_splicing"] = dataset["label"].map({"Au": 0, "Sp": 1})
+        if dataset["alvo_splicing"].isna().any():
+            raise ValueError("A extração CASIA produziu rótulos sem classe binária.")
+
+        caminho_dataset = features_path / "dataset_features.csv"
+        dataset.to_csv(caminho_dataset, index=False)
+        print(f"[Pré-processamento | CASIA V1] Dataset salvo em: {caminho_dataset}")
+
+        return dataset
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pré-processa CSVs forenses e gera dataset por imagem.")
-    parser.add_argument("--features-dir", type=Path, default=None, help="Diretório dos CSVs de features.")
+    parser.add_argument(
+        "--features-dir",
+        type=Path,
+        default=None,
+        help="Diretório de origem dos CSVs; a saída Columbia fica em features/columbia.",
+    )
     parser.add_argument("--data-dir", type=Path, default=None, help="Diretório base do dataset (opcional).")
     parser.add_argument("--linhas", type=int, default=10, help="Quantidade de linhas a exibir no final.")
     parser.add_argument("--no-save", action="store_true", help="Não salva o CSV consolidado.")
