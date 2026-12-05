@@ -6,6 +6,31 @@ import numpy as np
 import pandas as pd
 
 
+COLUNAS_SEGMENTOS = [
+    "image_id",
+    "label",
+    "line_id",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "comprimento",
+    "angulo_graus",
+]
+
+COLUNAS_PONTOS_FUGA = [
+    "n_linhas",
+    "vp1_x",
+    "vp1_y",
+    "vp1_votos_comp",
+    "vp2_x",
+    "vp2_y",
+    "vp2_votos_comp",
+    "image_id",
+    "label",
+]
+
+
 def _reta_homogenea(x1: float, y1: float, x2: float, y2: float) -> np.ndarray:
     """Retorna a reta normalizada ax + by + c = 0 que passa por (x1, y1) e (x2, y2)."""
     p1 = np.array([x1, y1, 1.0], dtype=np.float64)
@@ -35,6 +60,7 @@ def estimar_pontos_de_fuga(
     altura_img: int,
     limiar_dist_px: float = 8.0,
     min_angulo_par_deg: float = 5.0,
+    min_ang_entre_vps_deg: float = 15.0,
     max_candidatos: int = 80,
 ) -> dict:
     """Estima os 2 pontos de fuga mais consistentes por consenso ponderado pelo comprimento."""
@@ -60,7 +86,7 @@ def estimar_pontos_de_fuga(
         if np.hypot(l[0], l[1]) < 1e-9:
             continue
         retas.append(l)
-        angulos.append(s["angulo_graus"])
+        angulos.append(float(s["angulo_graus"]))
         comprimentos.append(float(s["comprimento"]))
 
     if len(retas) < 2:
@@ -99,6 +125,7 @@ def estimar_pontos_de_fuga(
 
     diag = float(np.hypot(largura_img, altura_img))
     min_sep_vp2 = 0.15 * diag
+    cx, cy = largura_img / 2.0, altura_img / 2.0
 
     escolhidos = []
     for peso, px, py in candidatos[:max_candidatos]:
@@ -106,7 +133,13 @@ def estimar_pontos_de_fuga(
             escolhidos.append((px, py, peso))
             continue
         x0, y0, _ = escolhidos[0]
-        if np.hypot(px - x0, py - y0) >= min_sep_vp2:
+        dist_vps = float(np.hypot(px - x0, py - y0))
+        ang_vp1 = np.degrees(np.arctan2(y0 - cy, x0 - cx)) % 360.0
+        ang_cand = np.degrees(np.arctan2(py - cy, px - cx)) % 360.0
+        diff_vp_ang = abs(ang_vp1 - ang_cand) % 360.0
+        diff_vp_ang = min(diff_vp_ang, 360.0 - diff_vp_ang)
+
+        if dist_vps >= min_sep_vp2 and diff_vp_ang >= min_ang_entre_vps_deg:
             escolhidos.append((px, py, peso))
             break
 
@@ -128,96 +161,48 @@ def estimar_pontos_de_fuga(
     return res
 
 
-def rodar_analise_geometria(
-    data_dir: Path | None = None,
-    maps_dir: Path | None = None,
-    features_dir: Path | None = None,
-    salvar_mapas: bool = True,
-):
-    tempo_inicio_total = time.perf_counter()
+def _desenhar_vp_no_overlay(
+    vis: np.ndarray,
+    vx: float,
+    vy: float,
+    cor: tuple[int, int, int],
+    rotulo: str,
+) -> None:
+    """Desenha VP1/VP2 dentro da imagem ou indica direção/posição externa quando fora do quadro."""
+    if not (np.isfinite(vx) and np.isfinite(vy)):
+        return
 
-    script_dir = Path(__file__).resolve().parent
-    project_root = script_dir.parent
-    columbia_dir = Path(data_dir) if data_dir is not None else project_root / "data" / "columbia"
-    results_dir = project_root / "analysis_results"
-    overlays_dir = Path(maps_dir) if maps_dir is not None else results_dir / "maps" / "geometry"
-    features_path = Path(features_dir) if features_dir is not None else results_dir / "features"
-    features_path.mkdir(parents=True, exist_ok=True)
+    h, w = vis.shape[:2]
+    ix, iy = int(round(vx)), int(round(vy))
 
-    pastas = [
-        ("4cam_auth", columbia_dir / "4cam_auth"),
-        ("4cam_splc", columbia_dir / "4cam_splc"),
-    ]
-
-    arquivos_por_pasta = []
-    total_imagens = 0
-    for label, pasta in pastas:
-        if not pasta.is_dir():
-            print(f"[Geometria] Aviso: pasta não encontrada -> {pasta}", flush=True)
-            continue
-        arquivos = sorted(list(pasta.glob("*.tif")) + list(pasta.glob("*.tiff")))
-        arquivos_por_pasta.append((label, arquivos))
-        total_imagens += len(arquivos)
-
-    todos_segmentos = []
-    resumos_vp = []
-    processadas = 0
-    inicio_lote = time.perf_counter()
-
-    def reportar_progresso() -> None:
-        nonlocal inicio_lote
-        if processadas % 50 != 0:
-            return
-        tempo_lote = time.perf_counter() - inicio_lote
-        print(
-            f"[Geometria] Progresso: {processadas}/{total_imagens} imagens; "
-            f"últimas 50: {tempo_lote:.2f}s total, "
-            f"{tempo_lote / 50:.2f}s/imagem em média.",
-            flush=True,
+    if 0 <= ix < w and 0 <= iy < h:
+        cv2.circle(vis, (ix, iy), 10, cor, 2)
+        cv2.putText(
+            vis,
+            rotulo,
+            (min(ix + 12, w - 50), max(iy - 8, 20)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            cor,
+            2,
         )
-        inicio_lote = time.perf_counter()
+        return
 
-    for label, arquivos in arquivos_por_pasta:
-        for img_path in arquivos:
-            processadas += 1
-
-            out_img = (
-                overlays_dir / label / f"{img_path.stem}_geom.png"
-                if salvar_mapas
-                else None
-            )
-            segs, vp = analisar_geometria_imagem(img_path, label=label, out_overlay=out_img)
-
-            todos_segmentos.extend(segs)
-            if vp:
-                resumos_vp.append(vp)
-
-            reportar_progresso()
-
-    df_segs = pd.DataFrame(todos_segmentos)
-    df_vps = pd.DataFrame(resumos_vp)
-
-    segs_csv = features_path / "segmentos_linhas.csv"
-    vps_csv = features_path / "pontos_fuga.csv"
-
-    df_segs.to_csv(segs_csv, index=False)
-    df_vps.to_csv(vps_csv, index=False)
-
-    tempo_total = time.perf_counter() - tempo_inicio_total
-    print(
-        f"\n[Geometria] Concluído: {processadas}/{total_imagens} imagens "
-        f"processadas em {tempo_total:.2f}s."
-    )
-    print(f"[Geometria] Segmentos salvos em: {segs_csv} ({len(df_segs)} linhas)")
-    print(f"[Geometria] Pontos de fuga salvos em: {vps_csv}")
-    return df_segs, df_vps, segs_csv, vps_csv
+    # Ponto válido fora da imagem: projeta na borda mais próxima e sinaliza coordenadas externas
+    bx = min(max(ix, 10), w - 11)
+    by = min(max(iy, 25), h - 11)
+    cv2.drawMarker(vis, (bx, by), cor, markerType=cv2.MARKER_DIAMOND, markerSize=14, thickness=2)
+    texto = f"{rotulo} (fora: {ix},{iy})"
+    tx = min(max(bx + 8, 8), max(w - 190, 8))
+    ty = min(max(by - 6, 20), h - 10)
+    cv2.putText(vis, texto, (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.5, cor, 2)
 
 
 def analisar_geometria_imagem(img_path: Path, label: str, out_overlay: Path | None = None):
     """Extrai segmentos de reta e estima pontos de fuga (VP1 e VP2) para uma imagem."""
     img = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
     if img is None:
-        return [], {}
+        return [], None, "falha ao ler"
 
     if img.ndim == 2:
         gray_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
@@ -228,6 +213,8 @@ def analisar_geometria_imagem(img_path: Path, label: str, out_overlay: Path | No
         gray_u8 = cv2.cvtColor(vis, cv2.COLOR_BGR2GRAY)
 
     h, w = gray_u8.shape
+    if h < 16 or w < 16:
+        return [], None, "imagem muito pequena"
 
     blur = cv2.GaussianBlur(gray_u8, (5, 5), 0)
     edges = cv2.Canny(blur, threshold1=60, threshold2=150)
@@ -270,34 +257,125 @@ def analisar_geometria_imagem(img_path: Path, label: str, out_overlay: Path | No
 
     if out_overlay is not None:
         out_overlay.parent.mkdir(parents=True, exist_ok=True)
-        for vx, vy, cor, rotulo in [
-            (vp_info["vp1_x"], vp_info["vp1_y"], (0, 0, 255), "VP1"),
-            (vp_info["vp2_x"], vp_info["vp2_y"], (255, 0, 0), "VP2"),
-        ]:
-            if np.isfinite(vx) and np.isfinite(vy):
-                ix, iy = int(round(vx)), int(round(vy))
-                if 0 <= ix < w and 0 <= iy < h:
-                    cv2.circle(vis, (ix, iy), 10, cor, 2)
-                    cv2.putText(
-                        vis,
-                        rotulo,
-                        (min(ix + 12, w - 45), max(iy - 8, 20)),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.6,
-                        cor,
-                        2,
-                    )
+        _desenhar_vp_no_overlay(vis, vp_info["vp1_x"], vp_info["vp1_y"], (0, 0, 255), "VP1")
+        _desenhar_vp_no_overlay(vis, vp_info["vp2_x"], vp_info["vp2_y"], (255, 0, 0), "VP2")
         cv2.imwrite(str(out_overlay), vis)
 
-    return segmentos, vp_info
+    return segmentos, vp_info, None
+
+
+def rodar_analise_geometria(
+    data_dir: Path | None = None,
+    maps_dir: Path | None = None,
+    features_dir: Path | None = None,
+    salvar_mapas: bool = True,
+):
+    tempo_inicio_total = time.perf_counter()
+
+    script_dir = Path(__file__).resolve().parent
+    project_root = script_dir.parent
+    columbia_dir = Path(data_dir) if data_dir is not None else project_root / "data" / "columbia"
+    results_dir = project_root / "analysis_results"
+    overlays_dir = Path(maps_dir) if maps_dir is not None else results_dir / "maps" / "geometry"
+    features_path = Path(features_dir) if features_dir is not None else results_dir / "features"
+    features_path.mkdir(parents=True, exist_ok=True)
+
+    pastas = [
+        ("4cam_auth", columbia_dir / "4cam_auth"),
+        ("4cam_splc", columbia_dir / "4cam_splc"),
+    ]
+
+    arquivos_por_pasta = []
+    total_imagens = 0
+    for label, pasta in pastas:
+        if not pasta.is_dir():
+            print(f"[Geometria] Aviso: pasta não encontrada -> {pasta}", flush=True)
+            continue
+        arquivos = sorted(list(pasta.glob("*.tif")) + list(pasta.glob("*.tiff")))
+        arquivos_por_pasta.append((label, arquivos))
+        total_imagens += len(arquivos)
+
+    todos_segmentos = []
+    resumos_vp = []
+    processadas = 0
+    imagens_ignoradas: dict[str, int] = {}
+    inicio_lote = time.perf_counter()
+
+    def reportar_progresso() -> None:
+        nonlocal inicio_lote
+        if processadas % 50 != 0:
+            return
+        tempo_lote = time.perf_counter() - inicio_lote
+        print(
+            f"[Geometria] Progresso: {processadas}/{total_imagens} imagens; "
+            f"últimas 50: {tempo_lote:.2f}s total, "
+            f"{tempo_lote / 50:.2f}s/imagem em média.",
+            flush=True,
+        )
+        inicio_lote = time.perf_counter()
+
+    for label, arquivos in arquivos_por_pasta:
+        for img_path in arquivos:
+            processadas += 1
+
+            out_img = (
+                overlays_dir / label / f"{img_path.stem}_geom.png"
+                if salvar_mapas
+                else None
+            )
+            segs, vp, motivo_skip = analisar_geometria_imagem(
+                img_path,
+                label=label,
+                out_overlay=out_img,
+            )
+
+            if motivo_skip is not None:
+                imagens_ignoradas[motivo_skip] = imagens_ignoradas.get(motivo_skip, 0) + 1
+                reportar_progresso()
+                continue
+
+            todos_segmentos.extend(segs)
+            if vp:
+                resumos_vp.append(vp)
+
+            reportar_progresso()
+
+    df_segs = pd.DataFrame(todos_segmentos, columns=COLUNAS_SEGMENTOS)
+    df_vps = pd.DataFrame(resumos_vp, columns=COLUNAS_PONTOS_FUGA)
+
+    segs_csv = features_path / "segmentos_linhas.csv"
+    vps_csv = features_path / "pontos_fuga.csv"
+
+    df_segs.to_csv(segs_csv, index=False)
+    df_vps.to_csv(vps_csv, index=False)
+
+    tempo_total = time.perf_counter() - tempo_inicio_total
+    detalhes_ignoradas = ", ".join(
+        f"{motivo}: {quantidade}" for motivo, quantidade in imagens_ignoradas.items()
+    ) or "nenhuma"
+    print(
+        f"\n[Geometria] Concluído: {processadas}/{total_imagens} imagens "
+        f"processadas em {tempo_total:.2f}s; ignoradas: {detalhes_ignoradas}."
+    )
+    print(f"[Geometria] Segmentos salvos em: {segs_csv} ({len(df_segs)} linhas)")
+    print(f"[Geometria] Pontos de fuga salvos em: {vps_csv}")
+    return df_segs, df_vps, segs_csv, vps_csv
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Executa a análise geométrica.")
+    parser.add_argument("--data-dir", type=Path, default=None, help="Diretório base do dataset.")
+    parser.add_argument("--maps-dir", type=Path, default=None, help="Diretório de saída dos mapas.")
+    parser.add_argument("--features-dir", type=Path, default=None, help="Diretório de saída dos CSVs.")
     parser.add_argument(
         "--no-maps",
         action="store_true",
         help="Não gera nem sobrescreve os mapas.",
     )
     args = parser.parse_args()
-    rodar_analise_geometria(salvar_mapas=not args.no_maps)
+    rodar_analise_geometria(
+        data_dir=args.data_dir,
+        maps_dir=args.maps_dir,
+        features_dir=args.features_dir,
+        salvar_mapas=not args.no_maps,
+    )

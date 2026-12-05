@@ -10,6 +10,17 @@ Projeto final da disciplina de segurança da informação
     location = {Toronto, Canada}
 }
 
+@inproceedings{Dong2013,
+    doi = {10.1109/chinasip.2013.6625374},
+    url = {https://doi.org/10.1109/chinasip.2013.6625374},
+    year = {2013},
+    month = jul,
+    publisher = {{IEEE}},
+    author = {Jing Dong and Wei Wang and Tieniu Tan},
+    title = {{CASIA} Image Tampering Detection Evaluation Database},
+    booktitle = {2013 {IEEE} China Summit and International Conference on Signal and Information Processing}
+}
+
 ## Executar as três análises
 
 Na raiz do projeto, execute:

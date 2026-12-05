@@ -6,6 +6,35 @@ import numpy as np
 import pandas as pd
 
 
+COLUNAS_BORDAS = [
+    "image_id",
+    "label",
+    "win_r",
+    "win_c",
+    "y0",
+    "x0",
+    "textura_var",
+    "bloco_valido",
+    "borda_halo",
+    "z_borda",
+]
+
+COLUNAS_PRNU = [
+    "image_id",
+    "label",
+    "win_r",
+    "win_c",
+    "y0",
+    "x0",
+    "textura_var",
+    "bloco_valido",
+    "prnu_rms",
+    "prnu_corr",
+    "z_prnu_rms",
+    "z_prnu_corr_anomalia",
+]
+
+
 def _calcular_borda_halo(
     grad_mag: np.ndarray,
     r0: int,
@@ -50,23 +79,27 @@ def _extrair_residuo_prnu(gray_f32: np.ndarray) -> np.ndarray:
     return (residuo - med) / escala
 
 
-def _estimar_referencia_prnu(residuos: list[np.ndarray]) -> np.ndarray | None:
-    """Estima assinatura PRNU média por tamanho de imagem quando há múltiplas amostras."""
-    if len(residuos) < 2:
-        return None
+def _estimar_referencia_prnu_por_resolucao(
+    residuos: list[np.ndarray],
+) -> dict[tuple[int, int], np.ndarray]:
+    """Estima assinaturas PRNU médias por resolução (h, w) quando há múltiplas amostras."""
+    grupos_por_shape: dict[tuple[int, int], list[np.ndarray]] = {}
+    for res in residuos:
+        grupos_por_shape.setdefault(res.shape, []).append(res)
 
-    shape_alvo = residuos[0].shape
-    compativeis = [r for r in residuos if r.shape == shape_alvo]
-    if len(compativeis) < 2:
-        return None
+    refs_por_shape: dict[tuple[int, int], np.ndarray] = {}
+    for shape_alvo, compativeis in grupos_por_shape.items():
+        if len(compativeis) < 2:
+            continue
 
-    pilha = np.stack(compativeis, axis=0).astype(np.float32)
-    ref = np.mean(pilha, axis=0)
-    ref -= float(np.mean(ref))
-    norma = float(np.linalg.norm(ref))
-    if norma < 1e-6:
-        return None
-    return ref / norma
+        pilha = np.stack(compativeis, axis=0).astype(np.float32)
+        ref = np.mean(pilha, axis=0)
+        ref -= float(np.mean(ref))
+        norma = float(np.linalg.norm(ref))
+        if norma >= 1e-6:
+            refs_por_shape[shape_alvo] = ref / norma
+
+    return refs_por_shape
 
 
 def _correlacao_bloco_prnu(bloco_res: np.ndarray, bloco_ref: np.ndarray | None) -> float:
@@ -95,18 +128,20 @@ def _normalizar_z_mad(
 
     serie_base = base_df[col_valor].dropna()
     if serie_base.empty:
-        df[col_z] = 0.0
+        df[col_z] = np.nan
         return df
 
     mediana = float(serie_base.median())
     mad = float(np.median(np.abs(serie_base - mediana)))
     eps = 1e-6
 
+    vals = df[col_valor]
     if usar_abs_desvio:
-        numerador = np.abs(df[col_valor].fillna(mediana) - mediana)
+        numerador = (vals - mediana).abs()
     else:
-        numerador = df[col_valor].fillna(mediana) - mediana
+        numerador = vals - mediana
 
+    # Preserva NaN quando o valor original é ausente (ex.: sem referência PRNU)
     df[col_z] = numerador / (1.4826 * mad + eps)
     return df
 
@@ -121,8 +156,13 @@ def rodar_analise_mista(
     maps_dir: Path | None = None,
     features_dir: Path | None = None,
 ):
+    # Limite heurístico prático para estabilidade de janelas/filtros; validar empiricamente
+    if block_size < 16:
+        raise ValueError("O parâmetro 'block_size' deve ser >= 16 para análise em janelas.")
     if step <= 0 or step > block_size:
         raise ValueError("O parâmetro 'step' deve ser > 0 e <= block_size.")
+    if margem_halo <= 0:
+        raise ValueError("O parâmetro 'margem_halo' deve ser > 0 para comparar com a vizinhança.")
 
     tempo_inicio_total = time.perf_counter()
 
@@ -204,10 +244,20 @@ def rodar_analise_mista(
             imagens_carregadas += 1
             reportar_carregamento()
 
-    refs_prnu_por_label = {
-        label: _estimar_referencia_prnu(res_list)
-        for label, res_list in residuos_por_label.items()
-    }
+    # Usa referência apenas das imagens autênticas quando disponível, evitando contaminação
+    # por regiões adulteradas da pasta de splicing
+    # Prioriza referência autêntica por resolução, mantendo fallback para a própria fonte
+    residuos_auth = residuos_por_label.get("4cam_auth", [])
+    refs_auth_por_resolucao = _estimar_referencia_prnu_por_resolucao(residuos_auth)
+    refs_prnu_por_label: dict[str, dict[tuple[int, int], np.ndarray]] = {}
+    for label, res_list in residuos_por_label.items():
+        refs_proprias = _estimar_referencia_prnu_por_resolucao(res_list)
+        if label == "4cam_splc":
+            refs_combinadas = dict(refs_proprias)
+            refs_combinadas.update(refs_auth_por_resolucao)
+            refs_prnu_por_label[label] = refs_combinadas
+        else:
+            refs_prnu_por_label[label] = refs_proprias
 
     registros_bordas = []
     registros_prnu = []
@@ -238,8 +288,8 @@ def rodar_analise_mista(
             continue
 
         gray_u8, gray_f32, residuo_prnu = payload
-        ref_prnu = refs_prnu_por_label.get(label)
         h, w = gray_f32.shape
+        ref_prnu = refs_prnu_por_label.get(label, {}).get((h, w))
 
         gx = cv2.Sobel(gray_f32, cv2.CV_32F, 1, 0, ksize=3)
         gy = cv2.Sobel(gray_f32, cv2.CV_32F, 0, 1, ksize=3)
@@ -305,14 +355,14 @@ def rodar_analise_mista(
                 })
 
         df_bordas_img = _normalizar_z_mad(
-            pd.DataFrame(linhas_bordas_img),
+            pd.DataFrame(linhas_bordas_img, columns=COLUNAS_BORDAS[:-1]),
             col_valor="borda_halo",
             col_z="z_borda",
             usar_abs_desvio=False,
         )
 
         df_prnu_img = _normalizar_z_mad(
-            pd.DataFrame(linhas_prnu_img),
+            pd.DataFrame(linhas_prnu_img, columns=COLUNAS_PRNU[:-2]),
             col_valor="prnu_rms",
             col_z="z_prnu_rms",
             usar_abs_desvio=False,
@@ -349,8 +399,8 @@ def rodar_analise_mista(
 
         reportar_analise()
 
-    df_bordas = pd.DataFrame(registros_bordas)
-    df_prnu = pd.DataFrame(registros_prnu)
+    df_bordas = pd.DataFrame(registros_bordas, columns=COLUNAS_BORDAS)
+    df_prnu = pd.DataFrame(registros_prnu, columns=COLUNAS_PRNU)
 
     csv_bordas = features_path / "bordas_halo.csv"
     csv_prnu = features_path / "ruido_prnu.csv"
@@ -371,6 +421,13 @@ def rodar_analise_mista(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Executa a análise mista.")
+    parser.add_argument("--block-size", type=int, default=64, help="Tamanho da janela quadrada.")
+    parser.add_argument("--step", type=int, default=32, help="Passo entre janelas.")
+    parser.add_argument("--margem-halo", type=int, default=12, help="Margem externa para análise de halo.")
+    parser.add_argument("--var-minima", type=float, default=25.0, help="Variância mínima para bloco válido.")
+    parser.add_argument("--data-dir", type=Path, default=None, help="Diretório base do dataset.")
+    parser.add_argument("--maps-dir", type=Path, default=None, help="Diretório de saída dos mapas.")
+    parser.add_argument("--features-dir", type=Path, default=None, help="Diretório de saída dos CSVs.")
     parser.add_argument(
         "--no-maps",
         action="store_true",
@@ -379,9 +436,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     df_b, df_p, out_b, out_p = rodar_analise_mista(
-        block_size=64,
-        step=32,
+        block_size=args.block_size,
+        step=args.step,
+        margem_halo=args.margem_halo,
+        var_minima=args.var_minima,
         salvar_mapas=not args.no_maps,
+        data_dir=args.data_dir,
+        maps_dir=args.maps_dir,
+        features_dir=args.features_dir,
     )
     print(f"[Mista] Janelas processadas: {len(df_b)}")
     print(f"[Mista] CSV de bordas/halo salvo em: {out_b}")

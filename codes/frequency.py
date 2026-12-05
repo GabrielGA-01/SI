@@ -6,6 +6,33 @@ import numpy as np
 import pandas as pd
 
 
+COLUNAS_RUIDO = [
+    "image_id",
+    "label",
+    "win_r",
+    "win_c",
+    "y0",
+    "x0",
+    "textura_var",
+    "bloco_valido",
+    "ruido_mad",
+    "z_ruido",
+]
+
+COLUNAS_REAMOSTRAGEM = [
+    "image_id",
+    "label",
+    "win_r",
+    "win_c",
+    "y0",
+    "x0",
+    "textura_var",
+    "bloco_valido",
+    "pico_reamostragem",
+    "z_reamostragem",
+]
+
+
 def _ruido_mad_haar_hh(bloco: np.ndarray) -> float:
     """Estima o ruído via MAD no sub-banda diagonal HH da wavelet de Haar (1 nível)."""
     h, w = bloco.shape
@@ -69,8 +96,18 @@ def rodar_analise_frequencia(
     maps_dir: Path | None = None,
     features_dir: Path | None = None,
 ):
+    if block_size < 16:
+        raise ValueError("O parâmetro 'block_size' deve ser >= 16 para análise espectral útil.")
     if step <= 0 or step > block_size:
         raise ValueError("O parâmetro 'step' deve ser > 0 e <= block_size.")
+
+    cy, cx = block_size // 2, block_size // 2
+    raio_maximo = float(np.hypot(cy, cx))
+    if raio_corte <= 0 or raio_corte >= raio_maximo:
+        raise ValueError(
+            f"O parâmetro 'raio_corte' ({raio_corte}) deve ser > 0 e < {raio_maximo:.2f} "
+            f"para block_size={block_size}."
+        )
 
     tempo_inicio_total = time.perf_counter()
 
@@ -102,7 +139,6 @@ def rodar_analise_frequencia(
         if salvar_mapas:
             (maps_path / label).mkdir(parents=True, exist_ok=True)
 
-    cy, cx = block_size // 2, block_size // 2
     y, x = np.ogrid[:block_size, :block_size]
     mascara_hp = ((y - cy) ** 2 + (x - cx) ** 2) >= (raio_corte ** 2)
     janela = np.outer(np.hanning(block_size), np.hanning(block_size))
@@ -192,12 +228,12 @@ def rodar_analise_frequencia(
                     })
 
             df_ruido_img = _normalizar_z_mad(
-                pd.DataFrame(linhas_ruido_img),
+                pd.DataFrame(linhas_ruido_img, columns=COLUNAS_RUIDO[:-1]),
                 col_valor="ruido_mad",
                 col_z="z_ruido",
             )
             df_ream_img = _normalizar_z_mad(
-                pd.DataFrame(linhas_ream_img),
+                pd.DataFrame(linhas_ream_img, columns=COLUNAS_REAMOSTRAGEM[:-1]),
                 col_valor="pico_reamostragem",
                 col_z="z_reamostragem",
             )
@@ -227,8 +263,8 @@ def rodar_analise_frequencia(
 
             reportar_progresso()
 
-    df_ruido = pd.DataFrame(registros_ruido)
-    df_reamostragem = pd.DataFrame(registros_reamostragem)
+    df_ruido = pd.DataFrame(registros_ruido, columns=COLUNAS_RUIDO)
+    df_reamostragem = pd.DataFrame(registros_reamostragem, columns=COLUNAS_REAMOSTRAGEM)
 
     csv_ruido = features_path / "ruido_haar_hh.csv"
     csv_reamostragem = features_path / "reamostragem_fft.csv"
@@ -247,6 +283,13 @@ def rodar_analise_frequencia(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Executa a análise de frequência.")
+    parser.add_argument("--block-size", type=int, default=64, help="Tamanho da janela quadrada.")
+    parser.add_argument("--step", type=int, default=32, help="Passo entre janelas.")
+    parser.add_argument("--raio-corte", type=int, default=12, help="Raio de corte para altas frequências.")
+    parser.add_argument("--var-minima", type=float, default=25.0, help="Variância mínima para bloco válido.")
+    parser.add_argument("--data-dir", type=Path, default=None, help="Diretório base do dataset.")
+    parser.add_argument("--maps-dir", type=Path, default=None, help="Diretório de saída dos mapas.")
+    parser.add_argument("--features-dir", type=Path, default=None, help="Diretório de saída dos CSVs.")
     parser.add_argument(
         "--no-maps",
         action="store_true",
@@ -255,9 +298,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     df_r, df_a, out_r, out_a = rodar_analise_frequencia(
-        block_size=64,
-        step=32,
+        block_size=args.block_size,
+        step=args.step,
+        raio_corte=args.raio_corte,
+        var_minima=args.var_minima,
         salvar_mapas=not args.no_maps,
+        data_dir=args.data_dir,
+        maps_dir=args.maps_dir,
+        features_dir=args.features_dir,
     )
     print(f"[Frequência] Janelas processadas: {len(df_r)}")
     print(f"[Frequência] CSV de ruído salvo em: {out_r}")
