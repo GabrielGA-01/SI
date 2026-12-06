@@ -1,0 +1,20 @@
+{
+  "best_params": {
+    "rf__n_estimators": 400,
+    "rf__max_depth": 8,
+    "rf__min_samples_leaf": 1,
+    "rf__min_samples_split": 2,
+    "rf__max_features": "sqrt",
+    "rf__class_weight": "balanced"
+  },
+  "meta": {
+    "dataset_treino": "conjunto(columbia+casia_v1)",
+    "cenario": "geometrica+misto",
+    "n_features": 46,
+    "metrica_busca": "f1",
+    "score_cv": 0.6482875232515422,
+    "n_folds": 5,
+    "random_state": 42,
+    "modo_busca": "grid"
+  }
+}

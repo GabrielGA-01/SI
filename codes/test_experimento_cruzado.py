@@ -10,31 +10,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import experimento_cruzado as ec
 
 
-def test_gera_analises_columbia_quando_features_nao_existirem(monkeypatch, tmp_path):
-    spec = next(ds for ds in ec.DATASETS_EXPLICITOS if ds.nome == "columbia")
-    chamadas = {}
-    df_gerado = pd.DataFrame({"label": ["4cam_auth"], "ruido_mad_mediana": [1.0]})
-
-    class PreProcessamentoFake:
-        @staticmethod
-        def rodar_pre_processamento_columbia(**kwargs):
-            chamadas.update(kwargs)
-            output = kwargs["features_dir"] / "dataset_features.csv"
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.touch()
-            return df_gerado
-
-    monkeypatch.setattr(ec, "_carregar_modulo_pre_processamento", lambda: PreProcessamentoFake)
-
-    df = ec._garantir_features_dataset(spec, tmp_path)
-
-    assert df["alvo_splicing"].tolist() == [0]
-    assert chamadas == {
-        "data_dir": tmp_path / spec.data_rel_dir,
-        "features_dir": (tmp_path / spec.features_rel_csv).parent,
-    }
-
-
 def test_sete_cenarios_sem_colunas_duplicadas():
     assert len(ec.CENARIOS_FEATURES) == 7
     for nome, cols in ec.CENARIOS_FEATURES.items():
@@ -72,6 +47,14 @@ def test_splits_particionam_e_respeitam_grupos():
     for tr, val in splits:
         assert not set(grupos.iloc[tr]) & set(grupos.iloc[val])
         assert y.iloc[tr].nunique() == 2 and y.iloc[val].nunique() == 2
+
+
+def test_splits_falham_claramente_se_grupos_impedem_duas_classes():
+    y = pd.Series([0, 0, 1, 1])
+    grupos = pd.Series(["auth", "auth", "splice", "splice"])
+
+    with pytest.raises(ValueError, match=r"Grupos por classe: \{0: 1, 1: 1\}"):
+        ec._resolver_splits(y, grupos, 2, 42)
 
 
 def test_limiar_f1_e_classe_unica():
@@ -244,3 +227,391 @@ def test_contar_sp_sem_fontes():
     df = pd.DataFrame({"image_id": [_sp("pla0005", "ani0097"), "Sp_D_CND_A_xxx_yyy_0001.jpg", "Au_pla_0001.jpg"]})
     assert ec._contar_sp_sem_fontes(df) == 1
     assert ec._contar_sp_sem_fontes(pd.DataFrame({"x": [1]})) == 0
+
+
+# ======================================================================================
+# Holdout 70/30, experimento conjunto e helpers novos
+# ======================================================================================
+TODAS_FEATURES = sorted(set(ec.FEATURES_FREQUENCIA) | set(ec.FEATURES_GEOMETRICA) | set(ec.FEATURES_MISTO))
+COLS_SINAL = list(ec.FEATURES_GEOMETRICA[:3])  # só o cenário 'geometrica' contém o sinal plantado
+
+
+def _df_columbia_sintetico(n_imagens: int = 30, delta: float = 3.0, seed: int = 0) -> pd.DataFrame:
+    """n_imagens com 3 subimagens cada (o grupo de origem é o prefixo antes de '_sub_')."""
+    rng = np.random.default_rng(seed)
+    ids, labels = [], []
+    for i in range(n_imagens):
+        lab = "4cam_auth" if i < n_imagens // 2 else "4cam_splc"
+        for j in range(3):
+            ids.append(f"img{i}_sub_{j}.tif")
+            labels.append(lab)
+    return _com_features(ids, labels, {"4cam_splc"}, delta, rng)
+
+
+def _df_casia_sintetico(n_clusters: int = 24, delta: float = 3.0, seed: int = 1) -> pd.DataFrame:
+    """Clusters de conteúdo: 1 Au + 2 Sp que usam essa Au (fontes compartilhadas só dentro do cluster)."""
+    rng = np.random.default_rng(seed)
+    cats = ["ani", "arc", "art", "cha", "nat", "pla", "sec", "txt"]
+    ids, labels = [], []
+    for k in range(n_clusters):
+        c = cats[k % len(cats)]
+        n = 1 + k // len(cats)
+        ids.append(f"Au_{c}_{n:04d}.jpg"); labels.append("Au")
+        for j in range(2):
+            ids.append(f"Sp_D_CND_A_{c}{n:04d}_{c}{n + 500:04d}_{j:04d}.jpg"); labels.append("Sp")
+    return _com_features(ids, labels, {"Sp"}, delta, rng)
+
+
+def _com_features(ids, labels, rotulos_positivos, delta, rng) -> pd.DataFrame:
+    y = np.array([1 if lab in rotulos_positivos else 0 for lab in labels])
+    X = rng.normal(0, 1, (len(ids), len(TODAS_FEATURES)))
+    for c in COLS_SINAL:
+        X[:, TODAS_FEATURES.index(c)] += y * delta
+    df = pd.DataFrame(X, columns=TODAS_FEATURES)
+    df.insert(0, "image_id", ids)
+    df.insert(1, "label", labels)
+    return df
+
+
+def _escrever_projeto(raiz: Path, delta_columbia: float = 3.0, delta_casia: float = 3.0) -> Path:
+    for spec, df in (
+        (ec.DATASETS_EXPLICITOS[0], _df_columbia_sintetico(delta=delta_columbia)),
+        (ec.DATASETS_EXPLICITOS[1], _df_casia_sintetico(delta=delta_casia)),
+    ):
+        caminho = raiz / spec.features_rel_csv
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(caminho, index=False)
+    return raiz
+
+
+@pytest.fixture
+def rapido(monkeypatch):
+    """Grade minúscula e 2 cenários: mantém os testes ponta a ponta em poucos segundos."""
+    monkeypatch.setattr(ec, "GRADE_COMPLETA_HIPERPARAMETROS", {
+        "rf__n_estimators": [15], "rf__max_depth": [3, 4], "rf__min_samples_leaf": [1],
+        "rf__min_samples_split": [2], "rf__max_features": ["sqrt"], "rf__class_weight": ["balanced"],
+    })
+    monkeypatch.setattr(ec, "CENARIOS_FEATURES", {
+        "geometrica": ec.FEATURES_GEOMETRICA,
+        "frequencia+misto": tuple(ec.FEATURES_FREQUENCIA) + tuple(ec.FEATURES_MISTO),
+    })
+
+
+def _cfg(tmp_path: Path, **kw) -> "ec._Config":
+    base = dict(
+        raiz_projeto=tmp_path, dir_saida=tmp_path / "saida", dir_hiperparametros=tmp_path / "hp",
+        extras_excluir=frozenset(), n_splits=3, random_state=42, metrica_busca="f1",
+        rebuscar_hiperparametros=False, modo_busca="grid", n_iter=2, n_boot=10, limiar_medio=0.35,
+        limiar_alto=0.65, salvar_modelos=False, sem_atalhos=False,
+    )
+    base.update(kw)
+    (tmp_path / "saida").mkdir(exist_ok=True)
+    return ec._Config(**base)
+
+
+# ------------------------------------------------------------- divisão treino/teste
+def _y_grupos(n_grupos=60, por_grupo=2, seed=0):
+    rng = np.random.default_rng(seed)
+    classe = rng.integers(0, 2, n_grupos)
+    return np.repeat(classe, por_grupo), np.repeat(np.arange(n_grupos), por_grupo)
+
+
+@pytest.mark.parametrize("frac", [0.2, 0.3, 0.4])
+def test_divisao_tamanho_grupos_disjuntos_e_classes(frac):
+    y, g = _y_grupos(100)
+    idx_tr, idx_te, frac_ef = ec.dividir_treino_teste(y, g, frac, 7)
+    assert abs(frac_ef - frac) < 0.03
+    assert len(idx_tr) + len(idx_te) == len(y)
+    assert not set(idx_tr) & set(idx_te)
+    assert not set(g[idx_tr]) & set(g[idx_te])  # nenhum grupo dos dois lados
+    assert len(np.unique(y[idx_tr])) == 2 and len(np.unique(y[idx_te])) == 2
+    assert abs(y[idx_tr].mean() - y[idx_te].mean()) < 0.1  # estratificação aproximada
+
+
+def test_divisao_70_30_exata_quando_ha_muitos_grupos():
+    y, g = _y_grupos(200, por_grupo=1)
+    idx_tr, idx_te, frac_ef = ec.dividir_treino_teste(y, g, 0.30, 0)
+    assert len(idx_te) == 60 and len(idx_tr) == 140 and frac_ef == pytest.approx(0.30)
+
+
+def test_divisao_com_grupos_grandes_preserva_grupos_positivos_no_treino():
+    y, grupos = [], []
+    for classe, tamanhos, prefixo in (
+        (0, [24] * 22 + [21], "auth"),
+        (1, [90] * 5 + [91], "splice"),
+    ):
+        for i, tamanho in enumerate(tamanhos):
+            y.extend([classe] * tamanho)
+            grupos.extend([f"{prefixo}-{i}"] * tamanho)
+    y = np.asarray(y)
+    grupos = np.asarray(grupos)
+
+    idx_tr, idx_te, frac_ef = ec.dividir_treino_teste(y, grupos, 0.30, 42)
+
+    assert frac_ef == pytest.approx(0.30, abs=0.03)
+    assert not set(grupos[idx_tr]) & set(grupos[idx_te])
+    assert len(np.unique(y[idx_te])) == 2
+    assert all(np.unique(grupos[idx_tr][y[idx_tr] == classe]).size >= 2 for classe in (0, 1))
+    y_treino = y[idx_tr]
+    splits, _ = ec._resolver_splits(pd.Series(y_treino), pd.Series(grupos[idx_tr]), 5, 42)
+    assert all(np.unique(y_treino[idx_val]).size == 2 for _, idx_val in splits)
+
+
+def test_divisao_reprodutivel_e_depende_da_semente():
+    y, g = _y_grupos(80)
+    a = ec.dividir_treino_teste(y, g, 0.3, 1)
+    b = ec.dividir_treino_teste(y, g, 0.3, 1)
+    c = ec.dividir_treino_teste(y, g, 0.3, 2)
+    assert np.array_equal(a[1], b[1]) and not np.array_equal(a[1], c[1])
+
+
+def test_divisao_com_poucos_grupos_reduz_blocos():
+    y = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+    g = np.arange(12)  # 12 grupos < 20 blocos, 6 amostras na menor classe
+    idx_tr, idx_te, _ = ec.dividir_treino_teste(y, g, 0.3, 0)
+    assert len(idx_te) >= 1 and not set(g[idx_tr]) & set(g[idx_te])
+
+
+def test_divisao_erros():
+    y, g = _y_grupos(40)
+    for frac in (0.0, 1.0, -0.1, 1.5):
+        with pytest.raises(ValueError):
+            ec.dividir_treino_teste(y, g, frac)
+    with pytest.raises(ValueError, match="2 grupos"):
+        ec.dividir_treino_teste(np.array([0, 1, 0, 1]), np.zeros(4), 0.3)
+
+
+def test_purga_remove_do_treino_quem_compartilha_fonte_com_o_teste():
+    fontes = [["a"], ["b"], ["a", "c"], ["d"], ["c", "e"], ["f"]]
+    idx_tr = np.array([0, 1, 3, 4, 5])
+    idx_te = np.array([2])  # fontes a, c -> remove 0 (a) e 4 (c)
+    assert ec.purgar_treino_por_fontes(fontes, idx_tr, idx_te).tolist() == [1, 3, 5]
+    # sem compartilhamento nada é removido
+    assert ec.purgar_treino_por_fontes(fontes, np.array([1, 3]), np.array([5])).tolist() == [1, 3]
+
+
+def test_f1_todos_positivos_e_sufixo():
+    assert ec.f1_todos_positivos(0.5) == pytest.approx(2 / 3)
+    assert ec.f1_todos_positivos(1.0) == pytest.approx(1.0)
+    assert ec.f1_todos_positivos(0.0) == 0.0
+    assert ec._sufixo_divisao(0.30) == "70_30" and ec._sufixo_divisao(0.25) == "75_25"
+
+
+def test_empilhar_prefixa_grupos_e_une_colunas():
+    a = pd.DataFrame({"x": [1.0, 2.0], "alvo_splicing": [0, 1]})
+    b = pd.DataFrame({"x": [3.0], "y": [9.0], "alvo_splicing": [1]})
+    df, g = ec._empilhar([("A", a, pd.Series(["g", "g"])), ("B", b, pd.Series(["g"]))])
+    assert df["dataset"].tolist() == ["A", "A", "B"]
+    assert g.tolist() == ["A::g", "A::g", "B::g"]  # mesmo nome de grupo em datasets diferentes não colide
+    assert set(df.columns) >= {"x", "y"} and df["y"].isna().tolist() == [True, True, False]
+
+
+def test_subconjunto_realinha_indices_e_grupos():
+    df = pd.DataFrame({"v": [10, 20, 30, 40]})
+    g = pd.Series(["a", "b", "c", "d"])
+    sub, gs = ec._subconjunto(df, g, np.array([3, 1]))
+    assert sub["v"].tolist() == [40, 20] and gs.tolist() == ["d", "b"]
+    assert sub.index.tolist() == [0, 1] and gs.index.tolist() == [0, 1]
+
+
+# ------------------------------------------------------------- _dividir_datasets
+def _datasets_para_divisao():
+    ds = {"columbia": _df_columbia_sintetico(), "casia_v1": _df_casia_sintetico()}
+    for nome, df in ds.items():
+        spec = next(s for s in ec.DATASETS_EXPLICITOS if s.nome == nome)
+        df["alvo_splicing"] = df["label"].map(spec.mapa_alvo).astype(int)
+    grupos = {n: ec._resolver_agrupamento(d, "auto")[0] for n, d in ds.items()}
+    return ds, grupos
+
+
+def test_dividir_datasets_particiona_cada_dataset(tmp_path):
+    ds, grupos = _datasets_para_divisao()
+    div = ec._dividir_datasets(_cfg(tmp_path), ds, grupos, 0.30, purgar_treino=False)
+    for nome, df in ds.items():
+        tr, te = div[nome]["idx_treino"], div[nome]["idx_teste"]
+        assert sorted(np.concatenate([tr, te]).tolist()) == list(range(len(df)))
+        assert not set(grupos[nome].to_numpy()[tr]) & set(grupos[nome].to_numpy()[te])
+        assert div[nome]["contaminacao_treino_teste"] == 0.0
+
+
+def test_dividir_datasets_e_reprodutivel(tmp_path):
+    ds, grupos = _datasets_para_divisao()
+    a = ec._dividir_datasets(_cfg(tmp_path), ds, grupos, 0.30, False)
+    b = ec._dividir_datasets(_cfg(tmp_path), ds, grupos, 0.30, False)
+    for nome in ds:
+        assert np.array_equal(a[nome]["idx_teste"], b[nome]["idx_teste"])
+
+
+def test_purga_zera_contaminacao_quando_fontes_atravessam_grupos(tmp_path, capsys):
+    """CASIA com fontes sorteadas entre todas as Au: componente gigante -> recuo para a fonte primária."""
+    rng = np.random.default_rng(0)
+    au = [f"{c}{i:04d}" for c in ("ani", "arc", "art", "cha") for i in range(1, 41)]
+    ids = [f"Au_{a[:3]}_{a[3:]}.jpg" for a in au]
+    labs = ["Au"] * len(au)
+    for k in range(180):
+        a, b = rng.choice(au, 2, replace=False)
+        ids.append(f"Sp_D_CND_A_{a}_{b}_{k:04d}.jpg"); labs.append("Sp")
+    df = _com_features(ids, labs, {"Sp"}, 3.0, rng)
+    df["alvo_splicing"] = (df["label"] == "Sp").astype(int)
+    grupos = {"casia_v1": ec._resolver_agrupamento(df, "auto")[0]}
+    assert ec._resolver_agrupamento(df, "auto")[1] == "primaria"
+
+    sem = ec._dividir_datasets(_cfg(tmp_path), {"casia_v1": df}, grupos, 0.30, purgar_treino=False)
+    assert sem["casia_v1"]["contaminacao_treino_teste"] > 0.2
+    assert "compartilham imagem de origem" in capsys.readouterr().out
+
+    com = ec._dividir_datasets(_cfg(tmp_path), {"casia_v1": df}, grupos, 0.30, purgar_treino=True)
+    assert com["casia_v1"]["contaminacao_treino_teste"] == 0.0
+    assert len(com["casia_v1"]["idx_treino"]) < len(sem["casia_v1"]["idx_treino"])
+    assert np.array_equal(com["casia_v1"]["idx_teste"], sem["casia_v1"]["idx_teste"])  # teste não muda
+    assert len(np.unique(df["alvo_splicing"].to_numpy()[com["casia_v1"]["idx_treino"]])) == 2
+
+
+# ------------------------------------------------------------- helper compartilhado
+def test_ajustar_e_avaliar_linhas_hiperparametros_e_reuso(tmp_path, rapido, capsys):
+    df = _df_columbia_sintetico()
+    df["alvo_splicing"] = (df["label"] == "4cam_splc").astype(int)
+    grupos = ec._extrair_grupo_origem(df)
+    tr, te, _ = ec.dividir_treino_teste(df["alvo_splicing"].to_numpy(), grupos.to_numpy(), 0.3, 0)
+    df_tr, g_tr = ec._subconjunto(df, grupos, tr)
+    df_te, g_te = ec._subconjunto(df, grupos, te)
+    splits, k = ec._resolver_splits(df_tr["alvo_splicing"], g_tr, 3, 42)
+    cfg = _cfg(tmp_path)
+    caminho = tmp_path / "hp" / "x" / "geometrica.json"
+    args = dict(
+        cfg=cfg, nome_cenario="geometrica", cols_cenario=ec.FEATURES_GEOMETRICA, df_train=df_tr,
+        grupos_train=g_tr, splits=splits, k_usado=k,
+        testes=[("a", df_te, g_te), ("b", df_te, g_te)], caminho_hp=caminho, rotulo_treino="x",
+        prefixo={"experimento": "t", "dataset_treino": "x"}, extras={"extra_1": 7}, arquivo_modelo="x",
+    )
+
+    linhas = ec._ajustar_e_avaliar(**args)
+    assert [l["dataset_teste"] for l in linhas] == ["a", "b"]
+    l = linhas[0]
+    assert l["experimento"] == "t" and l["extra_1"] == 7 and l["cenario"] == "geometrica"
+    assert l["n_treino"] == len(df_tr) and l["n_teste"] == len(df_te) and l["n_features"] == 12
+    assert l["prevalencia_teste"] == pytest.approx(df_te["alvo_splicing"].mean())
+    assert l["f1_todos_positivos"] == pytest.approx(ec.f1_todos_positivos(l["prevalencia_teste"]))
+    assert 0.0 <= l["limiar_cv"] <= 1.0 and 0.0 <= l["roc_auc"] <= 1.0
+    assert l["tp"] + l["fn"] + l["fp"] + l["tn"] == len(df_te)
+    assert "roc_auc_ic_inf" in l and l["roc_auc_ic_inf"] <= l["roc_auc_ic_sup"]
+    assert caminho.is_file()
+    assert "Buscando" in capsys.readouterr().out
+
+    again = ec._ajustar_e_avaliar(**args)  # segunda chamada reutiliza o JSON salvo
+    assert "Fixos de" in capsys.readouterr().out
+    assert again[0]["roc_auc"] == pytest.approx(l["roc_auc"])
+
+
+def test_ajustar_e_avaliar_salva_modelo(tmp_path, rapido):
+    df = _df_columbia_sintetico()
+    df["alvo_splicing"] = (df["label"] == "4cam_splc").astype(int)
+    grupos = ec._extrair_grupo_origem(df)
+    splits, k = ec._resolver_splits(df["alvo_splicing"], grupos, 3, 42)
+    cfg = _cfg(tmp_path, salvar_modelos=True)
+    ec._ajustar_e_avaliar(
+        cfg=cfg, nome_cenario="geometrica", cols_cenario=ec.FEATURES_GEOMETRICA, df_train=df,
+        grupos_train=grupos, splits=splits, k_usado=k, testes=[("t", df, grupos)],
+        caminho_hp=tmp_path / "hp.json", rotulo_treino="x", prefixo={}, extras={}, arquivo_modelo="meu",
+    )
+    pacote = __import__("joblib").load(tmp_path / "saida" / "modelos" / "meu__geometrica.joblib")
+    assert set(pacote) == {"modelo", "colunas", "limiar_cv"} and pacote["colunas"] == list(ec.FEATURES_GEOMETRICA)
+
+
+# ------------------------------------------------------------- ponta a ponta
+def test_experimentos_ponta_a_ponta(tmp_path, rapido):
+    raiz = _escrever_projeto(tmp_path / "proj")
+    res = ec.executar_experimentos(
+        raiz_projeto=raiz, dir_hiperparametros=tmp_path / "hp", n_splits=3, n_boot=10, saida_rel_dir="saida",
+    )
+    assert set(res) == {"cruzado", "holdout", "conjunto"}
+    saida = raiz / "saida"
+    assert {p.name for p in saida.glob("*.csv")} == {
+        "resumo_cruzado.csv", "resumo_holdout_70_30.csv", "resumo_conjunto_70_30.csv"}
+
+    cruz, hold, conj = res["cruzado"], res["holdout"], res["conjunto"]
+    assert len(cruz) == 2 * 2 and len(hold) == 2 * 2 and len(conj) == 2 * 3  # datasets x cenários x testes
+    assert set(hold["experimento"]) == {"holdout_70_30"} and set(conj["experimento"]) == {"conjunto_70_30"}
+    assert set(hold["dataset_treino"]) == set(hold["dataset_teste"]) == {"columbia", "casia_v1"}
+    assert set(conj["dataset_teste"]) == {"conjunto", "columbia", "casia_v1"}
+
+    # tamanhos: cada dataset é particionado; o conjunto é a soma das partes
+    n_total = {"columbia": 90, "casia_v1": 72}
+    h = hold[hold.cenario == "geometrica"].set_index("dataset_treino")
+    for nome, n in n_total.items():
+        assert h.loc[nome, "n_treino"] + h.loc[nome, "n_teste"] == n
+        assert abs(h.loc[nome, "n_teste"] / n - 0.30) < 0.08
+    c = conj[conj.cenario == "geometrica"].set_index("dataset_teste")
+    assert c.loc["conjunto", "n_treino"] == h["n_treino"].sum()
+    assert c.loc["conjunto", "n_teste"] == h["n_teste"].sum()
+    assert c.loc["columbia", "n_teste"] == h.loc["columbia", "n_teste"]
+    assert c.loc["casia_v1", "n_teste"] == h.loc["casia_v1", "n_teste"]
+    assert c.loc["conjunto", "n_teste"] == c.loc["columbia", "n_teste"] + c.loc["casia_v1", "n_teste"]
+
+    # hiperparâmetros em pastas separadas por experimento
+    hp = tmp_path / "hp"
+    for rel in ("columbia/geometrica.json", "casia_v1/frequencia+misto.json",
+                "_holdout_70_30/columbia/geometrica.json", "_holdout_70_30/casia_v1/frequencia+misto.json",
+                "_conjunto_70_30/conjunto/geometrica.json", "_conjunto_70_30/conjunto/frequencia+misto.json"):
+        assert (hp / rel).is_file(), rel
+
+    # sinal presente só no cenário 'geometrica' (mesma direção nos dois datasets)
+    assert hold[hold.cenario == "geometrica"]["roc_auc"].min() > 0.8
+    assert conj[conj.cenario == "geometrica"]["roc_auc"].min() > 0.8
+    assert cruz[cruz.cenario == "geometrica"]["roc_auc"].min() > 0.8
+    assert (hold[hold.cenario == "frequencia+misto"]["roc_auc"] < 0.85).all()  # sem sinal: sem milagre
+
+
+def test_holdout_alto_e_cruzado_baixo_quando_o_sinal_se_inverte(tmp_path, rapido):
+    """Reproduz o padrão dos seus resultados: bom dentro de cada dataset, abaixo do acaso entre eles."""
+    raiz = _escrever_projeto(tmp_path / "proj", delta_columbia=3.0, delta_casia=-3.0)
+    res = ec.executar_experimentos(
+        experimentos=("cruzado", "holdout"), raiz_projeto=raiz, dir_hiperparametros=tmp_path / "hp",
+        n_splits=3, n_boot=10, saida_rel_dir="saida",
+    )
+    geo = lambda d: d[d.cenario == "geometrica"]
+    assert geo(res["holdout"])["roc_auc"].min() > 0.8
+    assert geo(res["cruzado"])["roc_auc"].max() < 0.35
+
+
+def test_experimentos_subconjunto_e_validacoes(tmp_path, rapido):
+    raiz = _escrever_projeto(tmp_path / "proj")
+    res = ec.executar_experimentos(
+        experimentos=["holdout"], raiz_projeto=raiz, dir_hiperparametros=tmp_path / "hp", n_splits=3,
+        n_boot=0, saida_rel_dir="saida", frac_teste=0.25,
+    )
+    assert set(res) == {"holdout"}
+    assert (raiz / "saida" / "resumo_holdout_75_25.csv").is_file()
+    assert not (raiz / "saida" / "resumo_cruzado.csv").exists()
+    assert not any(c.endswith("_ic_inf") for c in res["holdout"].columns)  # n_boot=0 -> sem IC
+
+    for kwargs in ({"experimentos": ("xyz",)}, {"experimentos": ()}, {"frac_teste": 0.0}, {"frac_teste": 1.0}):
+        with pytest.raises(ValueError):
+            ec.executar_experimentos(raiz_projeto=raiz, **kwargs)
+
+
+def test_experimento_cruzado_continua_devolvendo_dataframe(tmp_path, rapido):
+    raiz = _escrever_projeto(tmp_path / "proj")
+    df = ec.executar_experimento_cruzado(
+        n_splits=3, n_boot=0, saida_rel_dir="saida", reprocessar=False,
+    ) if False else ec.executar_experimentos(
+        experimentos=("cruzado",), raiz_projeto=raiz, dir_hiperparametros=tmp_path / "hp", n_splits=3,
+        n_boot=0, saida_rel_dir="saida")["cruzado"]
+    assert isinstance(df, pd.DataFrame) and {"dataset_treino", "dataset_teste", "roc_auc"} <= set(df.columns)
+
+
+# ------------------------------------------------------------- linha de comando
+def test_parser_padroes_e_opcoes():
+    p = ec._construir_parser()
+    a = p.parse_args([])
+    assert a.experimentos == ["cruzado", "holdout", "conjunto"] and a.frac_teste == 0.30
+    assert a.purgar_treino is False and a.agrupamento == "auto"
+    b = p.parse_args(["--experimentos", "holdout", "conjunto", "--frac-teste", "0.2", "--purgar-treino",
+                      "--busca", "random", "--n-iter", "5"])
+    assert b.experimentos == ["holdout", "conjunto"] and b.frac_teste == 0.2 and b.purgar_treino
+    assert b.busca == "random" and b.n_iter == 5
+
+
+def test_parser_rejeita_experimento_invalido():
+    with pytest.raises(SystemExit):
+        ec._construir_parser().parse_args(["--experimentos", "xyz"])

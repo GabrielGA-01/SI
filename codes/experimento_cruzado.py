@@ -1,15 +1,21 @@
 """Experimento cruzado entre datasets para detecção de splicing.
 
-Para cada dataset (treino) e cada um dos 7 cenários de features:
-  1. busca (ou carrega) os hiperparâmetros daquele par (dataset, cenário);
-  2. ajusta o modelo em 100% do dataset de treino;
-  3. estima o desempenho interno por CV agrupada (score da busca + predições
-     out-of-fold, usadas para escolher um limiar de decisão sem olhar o teste);
-  4. avalia nos demais datasets, com IC por bootstrap (reamostrando por imagem
-     de origem), e salva tudo em CSV.
+Três experimentos, cada um com os 7 cenários de features:
+  cruzado : treina em 100% de um dataset e testa em 100% dos demais;
+  holdout : em cada dataset, treina em 70% e testa nos 30% restantes do MESMO dataset;
+  conjunto: treina com a união dos 70% de treino de cada dataset e testa na união dos 30%
+            de teste (e em cada parte separadamente).
+
+Em todos: (1) busca/carrega hiperparâmetros por (treino, cenário); (2) ajusta o modelo;
+(3) estima o desempenho interno por CV agrupada (score da busca + predições out-of-fold,
+usadas para escolher um limiar sem olhar o teste); (4) avalia com IC por bootstrap
+(reamostrando por imagem de origem) e salva um CSV por experimento.
+As divisões são agrupadas por imagem de origem: nenhuma origem fica em treino e teste.
 
 Hiperparâmetros são salvos em:
-    <pasta do script>/hyperparams/<dataset>/<cenario>.json
+    <pasta do script>/hyperparams/<dataset>/<cenario>.json              (cruzado)
+    <pasta do script>/hyperparams/_holdout_70_30/<dataset>/<cenario>.json
+    <pasta do script>/hyperparams/_conjunto_70_30/conjunto/<cenario>.json
 """
 
 import argparse
@@ -612,9 +618,22 @@ def _resolver_splits(
         if all(y.iloc[i_tr].nunique() == 2 and y.iloc[i_val].nunique() == 2 for i_tr, i_val in splits):
             return splits, k
 
-    print("[AVISO] Não foi possível obter folds estratificados válidos; usando GroupKFold.")
-    k = max(2, max_splits)
-    return list(GroupKFold(n_splits=k).split(X_dummy, y, groups=grupos)), k
+    for k in range(max_splits, 1, -1):
+        cv = GroupKFold(n_splits=k)
+        splits = list(cv.split(X_dummy, y, groups=grupos))
+        if all(y.iloc[i_tr].nunique() == 2 and y.iloc[i_val].nunique() == 2 for i_tr, i_val in splits):
+            print(f"[AVISO] Folds estratificados indisponíveis; usando GroupKFold com {k} folds válidos.")
+            return splits, k
+
+    grupos_por_classe = {
+        int(classe): int(grupos[y == classe].nunique())
+        for classe in y.unique()
+    }
+    raise ValueError(
+        "Não foi possível criar validação cruzada agrupada com as duas classes em cada fold. "
+        f"Grupos por classe: {grupos_por_classe}. Confira se cada classe aparece em pelo menos dois "
+        "grupos de origem e revise --agrupamento."
+    )
 
 
 def _construir_scoring() -> dict:
@@ -826,9 +845,557 @@ def _imprimir_distribuicao_suspeita(
 
 
 # ----------------------------------------------------------------------------
-# Experimento
+# Divisão treino/teste (holdout) agrupada por imagem de origem
 # ----------------------------------------------------------------------------
-def executar_experimento_cruzado(
+EXPERIMENTOS_DISPONIVEIS = ("cruzado", "holdout", "conjunto")
+NOME_CONJUNTO = "conjunto"
+
+
+def dividir_treino_teste(
+    y: np.ndarray,
+    grupos: np.ndarray,
+    frac_teste: float = 0.30,
+    random_state: int = 42,
+    n_blocos: int = 20,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Holdout estratificado por classe e AGRUPADO: nenhum grupo de origem fica em treino e teste.
+
+    Procura combinações dos folds de `StratifiedGroupKFold` que mantenham as duas classes no teste
+    e pelo menos dois grupos de cada classe no treino, escolhendo a fração de teste mais próxima da
+    pedida. A fração efetiva ainda pode diferir quando há grupos muito grandes.
+    """
+    if not 0.0 < frac_teste < 1.0:
+        raise ValueError("frac_teste deve estar entre 0 e 1 (exclusive).")
+    y = np.asarray(y).astype(int)
+    grupos = np.asarray(grupos)
+    classes = np.unique(y)
+    if len(classes) != 2:
+        raise ValueError("O holdout agrupado requer exatamente duas classes.")
+
+    n_grupos = len(np.unique(grupos))
+    if n_grupos < 2:
+        raise ValueError("São necessários pelo menos 2 grupos de origem para dividir treino e teste.")
+
+    menor_classe = int(np.bincount(y).min())  # StratifiedGroupKFold exige n_splits <= membros da menor classe
+    if menor_classe < 2:
+        raise ValueError("Cada classe precisa de pelo menos 2 amostras para dividir treino e teste.")
+
+    grupos_por_classe = np.array([np.unique(grupos[y == classe]).size for classe in classes])
+    if np.any(grupos_por_classe < 3):
+        raise ValueError(
+            "O holdout agrupado requer pelo menos 3 grupos de origem por classe: "
+            "um para teste e dois para a validação cruzada do treino."
+        )
+
+    n_blocos = max(2, min(n_blocos, n_grupos, menor_classe))
+    X_dummy = np.zeros((len(y), 1))
+    melhor_score: tuple[float, float, int] | None = None
+    melhor_idx_teste: np.ndarray | None = None
+    for k in range(n_blocos, 1, -1):
+        cv = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=random_state)
+        folds = [idx for _, idx in cv.split(X_dummy, y, groups=grupos)]
+        k_teste = min(max(1, round(frac_teste * k)), k - 1)
+        amostras_por_fold = np.array([
+            [np.count_nonzero(y[idx] == classe) for classe in classes]
+            for idx in folds
+        ])
+        grupos_por_fold = np.array([
+            [np.unique(grupos[idx][y[idx] == classe]).size for classe in classes]
+            for idx in folds
+        ])
+
+        for folds_teste in combinations(range(k), k_teste):
+            amostras_teste = amostras_por_fold[list(folds_teste)].sum(axis=0)
+            grupos_treino = grupos_por_classe - grupos_por_fold[list(folds_teste)].sum(axis=0)
+            if np.any(amostras_teste == 0) or np.any(grupos_treino < 2):
+                continue
+
+            frac_efetiva = float(amostras_teste.sum() / len(y))
+            prevalencia_teste = float(amostras_teste[-1] / amostras_teste.sum())
+            score = (
+                abs(frac_efetiva - frac_teste),
+                abs(prevalencia_teste - float(np.mean(y == classes[-1]))),
+                -k,
+            )
+            if melhor_score is None or score < melhor_score:
+                melhor_score = score
+                melhor_idx_teste = np.sort(np.concatenate([folds[i] for i in folds_teste]))
+
+    if melhor_idx_teste is None:
+        raise ValueError(
+            "Não foi possível criar um holdout agrupado com as duas classes no teste e pelo menos "
+            "dois grupos de cada classe no treino."
+        )
+
+    idx_teste = melhor_idx_teste
+    em_teste = np.zeros(len(y), dtype=bool)
+    em_teste[idx_teste] = True
+    idx_treino = np.flatnonzero(~em_teste)
+
+    return idx_treino, idx_teste, float(len(idx_teste) / len(y))
+
+
+def purgar_treino_por_fontes(
+    fontes: list[list[str]],
+    idx_treino: np.ndarray,
+    idx_teste: np.ndarray,
+) -> np.ndarray:
+    """Remove do treino toda imagem que compartilha alguma imagem de origem com o teste."""
+    fontes_teste = {f for i in idx_teste for f in fontes[i]}
+    mantidas = [i for i in idx_treino if not any(f in fontes_teste for f in fontes[i])]
+    return np.asarray(mantidas, dtype=int)
+
+
+def f1_todos_positivos(prevalencia: float) -> float:
+    """F1 do classificador trivial que marca tudo como splicing (referência para ler o F1)."""
+    return float(2 * prevalencia / (1 + prevalencia)) if prevalencia > 0 else 0.0
+
+
+def _sufixo_divisao(frac_teste: float) -> str:
+    return f"{round((1 - frac_teste) * 100)}_{round(frac_teste * 100)}"
+
+
+# ----------------------------------------------------------------------------
+# Experimentos
+# ----------------------------------------------------------------------------
+@dataclass(frozen=True)
+class _Config:
+    """Parâmetros comuns a todos os experimentos."""
+
+    raiz_projeto: Path
+    dir_saida: Path
+    dir_hiperparametros: Path
+    extras_excluir: frozenset
+    n_splits: int
+    random_state: int
+    metrica_busca: str
+    rebuscar_hiperparametros: bool
+    modo_busca: str
+    n_iter: int
+    n_boot: int
+    limiar_medio: float
+    limiar_alto: float
+    salvar_modelos: bool
+    sem_atalhos: bool
+
+
+def _ajustar_e_avaliar(
+    cfg: _Config,
+    nome_cenario: str,
+    cols_cenario: tuple[str, ...],
+    df_train: pd.DataFrame,
+    grupos_train: pd.Series,
+    splits: list[tuple[np.ndarray, np.ndarray]],
+    k_usado: int,
+    testes: list[tuple[str, pd.DataFrame, pd.Series]],
+    caminho_hp: Path,
+    rotulo_treino: str,
+    prefixo: dict,
+    extras: dict,
+    arquivo_modelo: str,
+) -> list[dict]:
+    """Busca/carrega hiperparâmetros, treina o cenário e avalia em cada conjunto de teste.
+
+    Devolve uma linha de resumo por conjunto de `testes` = [(nome, df, grupos), ...].
+    """
+    X_train, y_train, _ = _preparar_matriz_treino(
+        df=df_train,
+        colunas=list(cols_cenario),
+        extras_excluir=set(cfg.extras_excluir),
+        grupos=grupos_train,
+    )
+    colunas_treino = list(X_train.columns)
+
+    salvo = None if cfg.rebuscar_hiperparametros else _carregar_hiperparametros(caminho_hp, len(colunas_treino))
+    if salvo is not None:
+        param_grid = {c: [v] for c, v in salvo.items()}
+        print(f"[Hiperparâmetros | {rotulo_treino} | {nome_cenario}] Fixos de: {caminho_hp}")
+    else:
+        param_grid = dict(GRADE_COMPLETA_HIPERPARAMETROS)
+        print(f"[Hiperparâmetros | {rotulo_treino} | {nome_cenario}] Buscando (modo={cfg.modo_busca}).")
+
+    modelo, melhores_params, score_cv, n_jobs_ext = _treinar_modelo_cenario(
+        X_train=X_train,
+        y_train=y_train,
+        splits=splits,
+        param_grid=param_grid,
+        random_state=cfg.random_state,
+        metrica_busca=cfg.metrica_busca,
+        modo_busca=cfg.modo_busca,
+        n_iter=cfg.n_iter,
+    )
+
+    if salvo is None:
+        _salvar_hiperparametros(
+            caminho_hp,
+            melhores_params,
+            meta={
+                "dataset_treino": rotulo_treino,
+                "cenario": nome_cenario,
+                "n_features": len(colunas_treino),
+                "metrica_busca": cfg.metrica_busca,
+                "score_cv": score_cv,
+                "n_folds": k_usado,
+                "random_state": cfg.random_state,
+                "modo_busca": cfg.modo_busca,
+            },
+        )
+
+    # Limiar escolhido apenas com predições out-of-fold do treino.
+    proba_oof = _probabilidades_oof(modelo, X_train, y_train, splits, n_jobs_ext)
+    limiar_cv = escolher_limiar_f1(y_train.to_numpy(), proba_oof)
+    metricas_oof = calcular_metricas(y_train.to_numpy(), proba_oof, limiar_cv)
+
+    if cfg.salvar_modelos:
+        (cfg.dir_saida / "modelos").mkdir(parents=True, exist_ok=True)
+        joblib.dump(
+            {"modelo": modelo, "colunas": colunas_treino, "limiar_cv": limiar_cv},
+            cfg.dir_saida / "modelos" / f"{arquivo_modelo}__{nome_cenario}.joblib",
+        )
+
+    print(
+        f"\n>>> Cenário '{nome_cenario}' | Treino: {rotulo_treino} "
+        f"({len(X_train)} imgs, {X_train.shape[1]} features)"
+        f"\n  CV interna ({cfg.metrica_busca})={score_cv:.4f} | OOF ROC-AUC={metricas_oof['roc_auc']:.4f} "
+        f"| PR-AUC={metricas_oof['pr_auc']:.4f} | limiar_cv={limiar_cv:.3f}"
+    )
+
+    linhas: list[dict] = []
+    for nome_teste, df_test, grupos_test in testes:
+        X_test, y_test, grupos_t = _preparar_matriz_teste(df_test, colunas_treino, grupos=grupos_test)
+
+        y_proba = modelo.predict_proba(X_test)[:, 1]
+        m05 = calcular_metricas(y_test.to_numpy(), y_proba, LIMIAR_PADRAO)
+        mcv = calcular_metricas(y_test.to_numpy(), y_proba, limiar_cv)
+        ic = bootstrap_ic(
+            y_test.to_numpy(), y_proba, grupos_t.to_numpy(), limiar_cv, cfg.n_boot, cfg.random_state
+        )
+        prevalencia = float(y_test.mean())
+
+        print(
+            f"  [Treino: {rotulo_treino} -> Teste: {nome_teste}] "
+            f"Acc={m05['acuracia']:.4f} | Prec={m05['precisao']:.4f} | Rec={m05['recall']:.4f} | "
+            f"F1={m05['f1']:.4f} (todos positivos: {f1_todos_positivos(prevalencia):.4f}) | "
+            f"ROC-AUC={m05['roc_auc']:.4f} | PR-AUC={m05['pr_auc']:.4f} (acaso: {prevalencia:.4f})"
+        )
+        print(
+            f"  Com limiar_cv={limiar_cv:.3f}: Prec={mcv['precisao']:.4f} | "
+            f"Rec={mcv['recall']:.4f} | F1={mcv['f1']:.4f}"
+        )
+        if ic:
+            print(
+                f"  IC95% ROC-AUC=[{ic['roc_auc_ic_inf']:.3f}, {ic['roc_auc_ic_sup']:.3f}] | "
+                f"PR-AUC=[{ic['pr_auc_ic_inf']:.3f}, {ic['pr_auc_ic_sup']:.3f}]"
+            )
+        print("  Matriz de Confusão (limiar 0.5) [linhas=real (0,1), colunas=previsto (0,1)]:")
+        print(confusion_matrix(y_test, (y_proba >= LIMIAR_PADRAO).astype(int), labels=[0, 1]))
+
+        _imprimir_distribuicao_suspeita(
+            y_real=y_test,
+            y_proba=y_proba,
+            titulo=f"Suspeita | Treino={rotulo_treino} -> Teste={nome_teste} ({nome_cenario})",
+            limiar_medio=cfg.limiar_medio,
+            limiar_alto=cfg.limiar_alto,
+        )
+
+        linha: dict = {
+            **prefixo,
+            "dataset_teste": nome_teste,
+            "cenario": nome_cenario,
+            "n_features": int(X_train.shape[1]),
+            "n_treino": int(len(X_train)),
+            "n_teste": int(len(X_test)),
+            "prevalencia_teste": prevalencia,
+            "f1_todos_positivos": f1_todos_positivos(prevalencia),
+            "metrica_busca": cfg.metrica_busca,
+            "cv_score_treino": score_cv,
+            "oof_roc_auc_treino": metricas_oof["roc_auc"],
+            "oof_pr_auc_treino": metricas_oof["pr_auc"],
+            "limiar_cv": limiar_cv,
+            "sem_atalhos": bool(cfg.sem_atalhos),
+            **extras,
+        }
+        linha.update(m05)
+        linha.update({f"{k}_cv": v for k, v in mcv.items() if k not in ("roc_auc", "pr_auc")})
+        linha.update(ic)
+        linhas.append(linha)
+    return linhas
+
+
+def _imprimir_resumo(titulo: str, df_resumo: pd.DataFrame, colunas: list[str]) -> None:
+    colunas = [c for c in colunas if c in df_resumo.columns]
+    print(f"\n=== {titulo} ===")
+    print(df_resumo[colunas].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+
+
+def _rodar_cruzado(
+    cfg: _Config,
+    datasets: dict[str, pd.DataFrame],
+    grupos_por_dataset: dict[str, pd.Series],
+    modo_por_dataset: dict[str, str],
+) -> pd.DataFrame:
+    """Treina em 100% de um dataset e testa em 100% dos demais."""
+    resumo_linhas: list[dict] = []
+
+    for spec_treino in DATASETS_EXPLICITOS:
+        df_train = datasets[spec_treino.nome]
+        datasets_teste = [s for s in DATASETS_EXPLICITOS if s.nome != spec_treino.nome]
+
+        y_all = df_train["alvo_splicing"].astype(int)
+        grupos_all = grupos_por_dataset[spec_treino.nome]
+        # Mesmas dobras para todos os cenários do dataset: comparação entre cenários mais justa.
+        splits, k_usado = _resolver_splits(y_all, grupos_all, cfg.n_splits, cfg.random_state)
+        contaminacao_cv = _fracao_contaminada(_fontes_por_linha(df_train), splits)
+
+        print(
+            f"\n======================================================================"
+            f"\nDATASET DE TREINO (100%): {spec_treino.nome} ({len(df_train)} imagens, CV com {k_usado} folds)"
+            f"\nDatasets de teste: {[s.nome for s in datasets_teste]}"
+            f"\nContaminação de fonte na CV: {contaminacao_cv:.1%} das imagens de validação compartilham "
+            f"alguma imagem de origem com o treino do fold"
+            f"\n======================================================================"
+        )
+
+        testes = [(s.nome, datasets[s.nome], grupos_por_dataset[s.nome]) for s in datasets_teste]
+        for nome_cenario, cols_cenario in CENARIOS_FEATURES.items():
+            resumo_linhas.extend(_ajustar_e_avaliar(
+                cfg=cfg,
+                nome_cenario=nome_cenario,
+                cols_cenario=cols_cenario,
+                df_train=df_train,
+                grupos_train=grupos_all,
+                splits=splits,
+                k_usado=k_usado,
+                testes=testes,
+                caminho_hp=_caminho_hiperparametros(cfg.dir_hiperparametros, spec_treino.nome, nome_cenario),
+                rotulo_treino=spec_treino.nome,
+                prefixo={"dataset_treino": spec_treino.nome},
+                extras={
+                    "agrupamento_treino": modo_por_dataset[spec_treino.nome],
+                    "contaminacao_cv": contaminacao_cv,
+                },
+                arquivo_modelo=spec_treino.nome,
+            ))
+
+    df_resumo = pd.DataFrame(resumo_linhas)
+    caminho_resumo = cfg.dir_saida / "resumo_cruzado.csv"
+    df_resumo.to_csv(caminho_resumo, index=False)
+    _imprimir_resumo(
+        "Resumo Geral (Treino em 1 Dataset -> Teste nos Demais, 7 Cenários)",
+        df_resumo,
+        ["dataset_treino", "dataset_teste", "cenario", "n_features", "cv_score_treino", "f1", "f1_cv",
+         "roc_auc", "pr_auc"],
+    )
+    print(f"\n[Saída] Resumo completo salvo em: {caminho_resumo}")
+    return df_resumo
+
+
+def _dividir_datasets(
+    cfg: _Config,
+    datasets: dict[str, pd.DataFrame],
+    grupos_por_dataset: dict[str, pd.Series],
+    frac_teste: float,
+    purgar_treino: bool,
+) -> dict[str, dict]:
+    """Divisão treino/teste de cada dataset (a mesma para o holdout e para o experimento conjunto)."""
+    divisoes: dict[str, dict] = {}
+    for nome, df in datasets.items():
+        y = df["alvo_splicing"].to_numpy()
+        grupos = grupos_por_dataset[nome].to_numpy()
+        idx_tr, idx_te, frac_ef = dividir_treino_teste(y, grupos, frac_teste, cfg.random_state)
+
+        fontes = _fontes_por_linha(df)
+        n_antes = len(idx_tr)
+        if purgar_treino:
+            idx_tr = purgar_treino_por_fontes(fontes, idx_tr, idx_te)
+            if len(np.unique(y[idx_tr])) < 2:
+                raise ValueError(f"A purga deixou o treino de '{nome}' com uma única classe.")
+        contaminacao = _fracao_contaminada(fontes, [(idx_tr, idx_te)])
+
+        print(
+            f"[Divisão | {nome}] treino={len(idx_tr)} ({len(idx_tr) / len(df):.1%}) | "
+            f"teste={len(idx_te)} ({frac_ef:.1%}; pedido {frac_teste:.0%}) | "
+            f"splicing no treino={y[idx_tr].mean():.1%}, no teste={y[idx_te].mean():.1%} | "
+            f"contaminação de fonte treino/teste={contaminacao:.1%}"
+            + (f" | purgadas do treino={n_antes - len(idx_tr)}" if purgar_treino else "")
+        )
+        if abs(frac_ef - frac_teste) > 0.05:
+            print(
+                f"[AVISO | {nome}] fração de teste efetiva ({frac_ef:.1%}) difere da pedida "
+                f"({frac_teste:.0%}): há grupos de origem muito grandes."
+            )
+        if contaminacao > 0.05:
+            print(
+                f"[AVISO | {nome}] {contaminacao:.1%} das imagens de teste compartilham imagem de origem com o "
+                "treino; o desempenho no teste fica otimista. Use --purgar-treino ou --agrupamento componentes."
+            )
+        divisoes[nome] = {
+            "idx_treino": idx_tr,
+            "idx_teste": idx_te,
+            "frac_teste_efetiva": frac_ef,
+            "contaminacao_treino_teste": contaminacao,
+        }
+    return divisoes
+
+
+def _subconjunto(df: pd.DataFrame, grupos: pd.Series, idx: np.ndarray) -> tuple[pd.DataFrame, pd.Series]:
+    return df.iloc[idx].reset_index(drop=True), pd.Series(grupos.to_numpy()[idx])
+
+
+def _rodar_holdout(
+    cfg: _Config,
+    datasets: dict[str, pd.DataFrame],
+    grupos_por_dataset: dict[str, pd.Series],
+    modo_por_dataset: dict[str, str],
+    divisoes: dict[str, dict],
+    frac_teste: float,
+) -> pd.DataFrame:
+    """Para cada dataset: treina na parte de treino e testa na parte de teste do MESMO dataset."""
+    sufixo = _sufixo_divisao(frac_teste)
+    rotulo = f"holdout_{sufixo}"
+    resumo_linhas: list[dict] = []
+
+    for nome, df in datasets.items():
+        div = divisoes[nome]
+        df_tr, g_tr = _subconjunto(df, grupos_por_dataset[nome], div["idx_treino"])
+        df_te, g_te = _subconjunto(df, grupos_por_dataset[nome], div["idx_teste"])
+
+        splits, k_usado = _resolver_splits(df_tr["alvo_splicing"], g_tr, cfg.n_splits, cfg.random_state)
+        contaminacao_cv = _fracao_contaminada(_fontes_por_linha(df_tr), splits)
+
+        print(
+            f"\n======================================================================"
+            f"\nHOLDOUT {sufixo.replace('_', '/')}: {nome} (treino={len(df_tr)}, teste={len(df_te)}, "
+            f"CV interna com {k_usado} folds)"
+            f"\nContaminação de fonte na CV: {contaminacao_cv:.1%}"
+            f"\n======================================================================"
+        )
+        for nome_cenario, cols_cenario in CENARIOS_FEATURES.items():
+            resumo_linhas.extend(_ajustar_e_avaliar(
+                cfg=cfg,
+                nome_cenario=nome_cenario,
+                cols_cenario=cols_cenario,
+                df_train=df_tr,
+                grupos_train=g_tr,
+                splits=splits,
+                k_usado=k_usado,
+                testes=[(nome, df_te, g_te)],
+                caminho_hp=_caminho_hiperparametros(
+                    cfg.dir_hiperparametros / f"_{rotulo}", nome, nome_cenario
+                ),
+                rotulo_treino=f"{nome} ({100 - round(frac_teste * 100)}%)",
+                prefixo={"experimento": rotulo, "dataset_treino": nome},
+                extras={
+                    "agrupamento_treino": modo_por_dataset[nome],
+                    "contaminacao_cv": contaminacao_cv,
+                    "contaminacao_treino_teste": div["contaminacao_treino_teste"],
+                    "frac_teste_efetiva": div["frac_teste_efetiva"],
+                },
+                arquivo_modelo=f"{rotulo}__{nome}",
+            ))
+
+    df_resumo = pd.DataFrame(resumo_linhas)
+    caminho_resumo = cfg.dir_saida / f"resumo_{rotulo}.csv"
+    df_resumo.to_csv(caminho_resumo, index=False)
+    _imprimir_resumo(
+        f"Resumo Holdout {sufixo.replace('_', '/')} (treino e teste no mesmo dataset, 7 Cenários)",
+        df_resumo,
+        ["dataset_treino", "cenario", "n_treino", "n_teste", "cv_score_treino", "f1", "f1_todos_positivos",
+         "roc_auc", "pr_auc"],
+    )
+    print(f"\n[Saída] Resumo do holdout salvo em: {caminho_resumo}")
+    return df_resumo
+
+
+def _empilhar(partes: list[tuple[str, pd.DataFrame, pd.Series]]) -> tuple[pd.DataFrame, pd.Series]:
+    """Empilha datasets; os grupos ganham o prefixo do dataset para nunca colidirem entre datasets."""
+    dfs, grupos = [], []
+    for nome, df, g in partes:
+        d = df.copy()
+        d["dataset"] = nome
+        dfs.append(d)
+        grupos.extend(f"{nome}::{x}" for x in g.to_numpy())
+    return pd.concat(dfs, ignore_index=True), pd.Series(grupos)
+
+
+def _rodar_conjunto(
+    cfg: _Config,
+    datasets: dict[str, pd.DataFrame],
+    grupos_por_dataset: dict[str, pd.Series],
+    modo_por_dataset: dict[str, str],
+    divisoes: dict[str, dict],
+    frac_teste: float,
+) -> pd.DataFrame:
+    """Treina com a UNIÃO das partes de treino e testa na UNIÃO das partes de teste (e em cada uma)."""
+    sufixo = _sufixo_divisao(frac_teste)
+    rotulo = f"conjunto_{sufixo}"
+
+    partes_tr, partes_te = [], []
+    for nome, df in datasets.items():
+        df_tr, g_tr = _subconjunto(df, grupos_por_dataset[nome], divisoes[nome]["idx_treino"])
+        df_te, g_te = _subconjunto(df, grupos_por_dataset[nome], divisoes[nome]["idx_teste"])
+        partes_tr.append((nome, df_tr, g_tr))
+        partes_te.append((nome, df_te, g_te))
+
+    df_tr, g_tr = _empilhar(partes_tr)
+    df_te, g_te = _empilhar(partes_te)
+    splits, k_usado = _resolver_splits(df_tr["alvo_splicing"], g_tr, cfg.n_splits, cfg.random_state)
+    contaminacao_cv = _fracao_contaminada(_fontes_por_linha(df_tr), splits)
+    nomes = list(datasets)
+    rotulo_treino = f"{NOME_CONJUNTO}({'+'.join(nomes)})"
+
+    print(
+        f"\n======================================================================"
+        f"\nCONJUNTO {sufixo.replace('_', '/')}: treino={len(df_tr)} "
+        f"({', '.join(f'{n}={len(d)}' for n, d, _ in partes_tr)}), teste={len(df_te)} "
+        f"({', '.join(f'{n}={len(d)}' for n, d, _ in partes_te)}), CV interna com {k_usado} folds"
+        f"\nContaminação de fonte na CV: {contaminacao_cv:.1%}"
+        f"\n======================================================================"
+    )
+
+    testes = [(NOME_CONJUNTO, df_te, g_te)] + [(n, d, g) for n, d, g in partes_te]
+    resumo_linhas: list[dict] = []
+    for nome_cenario, cols_cenario in CENARIOS_FEATURES.items():
+        resumo_linhas.extend(_ajustar_e_avaliar(
+            cfg=cfg,
+            nome_cenario=nome_cenario,
+            cols_cenario=cols_cenario,
+            df_train=df_tr,
+            grupos_train=g_tr,
+            splits=splits,
+            k_usado=k_usado,
+            testes=testes,
+            caminho_hp=_caminho_hiperparametros(
+                cfg.dir_hiperparametros / f"_{rotulo}", NOME_CONJUNTO, nome_cenario
+            ),
+            rotulo_treino=rotulo_treino,
+            prefixo={"experimento": rotulo, "dataset_treino": rotulo_treino},
+            extras={
+                "agrupamento_treino": ";".join(f"{n}={modo_por_dataset[n]}" for n in nomes),
+                "contaminacao_cv": contaminacao_cv,
+                "contaminacao_treino_teste": float(np.mean(
+                    [divisoes[n]["contaminacao_treino_teste"] for n in nomes]
+                )),
+                "frac_teste_efetiva": float(len(df_te) / (len(df_tr) + len(df_te))),
+            },
+            arquivo_modelo=rotulo,
+        ))
+
+    df_resumo = pd.DataFrame(resumo_linhas)
+    caminho_resumo = cfg.dir_saida / f"resumo_{rotulo}.csv"
+    df_resumo.to_csv(caminho_resumo, index=False)
+    _imprimir_resumo(
+        f"Resumo Conjunto {sufixo.replace('_', '/')} (treino conjunto -> teste conjunto e por dataset, 7 Cenários)",
+        df_resumo,
+        ["dataset_teste", "cenario", "n_treino", "n_teste", "cv_score_treino", "f1", "f1_todos_positivos",
+         "roc_auc", "pr_auc"],
+    )
+    print(f"\n[Saída] Resumo do experimento conjunto salvo em: {caminho_resumo}")
+    return df_resumo
+
+
+def executar_experimentos(
+    experimentos: tuple[str, ...] | list[str] = EXPERIMENTOS_DISPONIVEIS,
     n_splits: int = 5,
     random_state: int = 42,
     colunas_excluir: list[str] | None = None,
@@ -845,17 +1412,52 @@ def executar_experimento_cruzado(
     salvar_modelos: bool = False,
     agrupamento: str = "auto",
     max_frac_componente: float = 0.5,
-) -> pd.DataFrame:
-    """Para cada dataset e cada um dos 7 cenários, treina em 100% do dataset e testa nos demais."""
+    frac_teste: float = 0.30,
+    purgar_treino: bool = False,
+    raiz_projeto: Path | None = None,
+    dir_hiperparametros: Path | None = None,
+) -> dict[str, pd.DataFrame]:
+    """Executa os experimentos pedidos e devolve {nome: resumo}.
+
+    cruzado : treina em 100% de um dataset e testa em 100% dos demais.
+    holdout : em cada dataset, treina em (1-frac_teste) e testa em frac_teste do MESMO dataset.
+    conjunto: treina com a união das partes de treino de todos os datasets e testa na união das partes
+              de teste (e em cada parte separadamente).
+    Todos rodam os 7 cenários de features.
+    """
+    experimentos = tuple(experimentos)
+    invalidos = [e for e in experimentos if e not in EXPERIMENTOS_DISPONIVEIS]
+    if invalidos or not experimentos:
+        raise ValueError(f"Experimentos inválidos: {invalidos or experimentos}. Opções: {EXPERIMENTOS_DISPONIVEIS}")
+    if not 0.0 < frac_teste < 1.0:
+        raise ValueError("frac_teste deve estar entre 0 e 1 (exclusive).")
+
     script_dir = Path(__file__).resolve().parent
-    project_root = script_dir.parent
-    dir_hiperparametros = script_dir / "hyperparams"
+    project_root = Path(raiz_projeto) if raiz_projeto is not None else script_dir.parent
     dir_saida = project_root / saida_rel_dir
     dir_saida.mkdir(parents=True, exist_ok=True)
 
     extras_excluir = {c.strip() for c in (colunas_excluir or []) if c and c.strip()}
     if sem_atalhos:
         extras_excluir |= set(FEATURES_ATALHO_POTENCIAL)
+
+    cfg = _Config(
+        raiz_projeto=project_root,
+        dir_saida=dir_saida,
+        dir_hiperparametros=Path(dir_hiperparametros) if dir_hiperparametros is not None else script_dir / "hyperparams",
+        extras_excluir=frozenset(extras_excluir),
+        n_splits=n_splits,
+        random_state=random_state,
+        metrica_busca=metrica_busca,
+        rebuscar_hiperparametros=rebuscar_hiperparametros,
+        modo_busca=modo_busca,
+        n_iter=n_iter,
+        n_boot=n_boot,
+        limiar_medio=limiar_medio,
+        limiar_alto=limiar_alto,
+        salvar_modelos=salvar_modelos,
+        sem_atalhos=sem_atalhos,
+    )
 
     if len(DATASETS_EXPLICITOS) < 2:
         raise ValueError("É necessário configurar pelo menos 2 datasets em DATASETS_EXPLICITOS.")
@@ -894,167 +1496,85 @@ def executar_experimento_cruzado(
         if n_sp_sem:
             print(f"[AVISO | {nome}] {n_sp_sem} nomes 'Sp_*' não seguem o padrão de duas fontes (grupo próprio).")
 
-    resumo_linhas: list[dict] = []
+    resultados: dict[str, pd.DataFrame] = {}
+    if "cruzado" in experimentos:
+        resultados["cruzado"] = _rodar_cruzado(cfg, datasets_carregados, grupos_por_dataset, modo_por_dataset)
 
-    for spec_treino in DATASETS_EXPLICITOS:
-        df_train = datasets_carregados[spec_treino.nome]
-        datasets_teste = [s for s in DATASETS_EXPLICITOS if s.nome != spec_treino.nome]
-
-        y_all = df_train["alvo_splicing"].astype(int)
-        grupos_all = grupos_por_dataset[spec_treino.nome]
-        # Mesmas dobras para todos os cenários do dataset: comparação entre cenários mais justa.
-        splits, k_usado = _resolver_splits(y_all, grupos_all, n_splits, random_state)
-        contaminacao_cv = _fracao_contaminada(_fontes_por_linha(df_train), splits)
-
-        print(
-            f"\n======================================================================"
-            f"\nDATASET DE TREINO (100%): {spec_treino.nome} ({len(df_train)} imagens, CV com {k_usado} folds)"
-            f"\nDatasets de teste: {[s.nome for s in datasets_teste]}"
-            f"\nContaminação de fonte na CV: {contaminacao_cv:.1%} das imagens de validação compartilham "
-            f"alguma imagem de origem com o treino do fold"
-            f"\n======================================================================"
-        )
-
-        for nome_cenario, cols_cenario in CENARIOS_FEATURES.items():
-            X_train, y_train, _ = _preparar_matriz_treino(
-                df=df_train,
-                colunas=list(cols_cenario),
-                extras_excluir=extras_excluir,
-                grupos=grupos_all,
+    if "holdout" in experimentos or "conjunto" in experimentos:
+        divisoes = _dividir_datasets(cfg, datasets_carregados, grupos_por_dataset, frac_teste, purgar_treino)
+        if "holdout" in experimentos:
+            resultados["holdout"] = _rodar_holdout(
+                cfg, datasets_carregados, grupos_por_dataset, modo_por_dataset, divisoes, frac_teste
             )
-            colunas_treino = list(X_train.columns)
-
-            caminho_hp = _caminho_hiperparametros(dir_hiperparametros, spec_treino.nome, nome_cenario)
-            salvo = None if rebuscar_hiperparametros else _carregar_hiperparametros(caminho_hp, len(colunas_treino))
-            if salvo is not None:
-                param_grid = {c: [v] for c, v in salvo.items()}
-                print(f"[Hiperparâmetros | {spec_treino.nome} | {nome_cenario}] Fixos de: {caminho_hp}")
-            else:
-                param_grid = dict(GRADE_COMPLETA_HIPERPARAMETROS)
-                print(f"[Hiperparâmetros | {spec_treino.nome} | {nome_cenario}] Buscando (modo={modo_busca}).")
-
-            modelo, melhores_params, score_cv, n_jobs_ext = _treinar_modelo_cenario(
-                X_train=X_train,
-                y_train=y_train,
-                splits=splits,
-                param_grid=param_grid,
-                random_state=random_state,
-                metrica_busca=metrica_busca,
-                modo_busca=modo_busca,
-                n_iter=n_iter,
+        if "conjunto" in experimentos:
+            resultados["conjunto"] = _rodar_conjunto(
+                cfg, datasets_carregados, grupos_por_dataset, modo_por_dataset, divisoes, frac_teste
             )
-
-            if salvo is None:
-                _salvar_hiperparametros(
-                    caminho_hp,
-                    melhores_params,
-                    meta={
-                        "dataset_treino": spec_treino.nome,
-                        "cenario": nome_cenario,
-                        "n_features": len(colunas_treino),
-                        "metrica_busca": metrica_busca,
-                        "score_cv": score_cv,
-                        "n_folds": k_usado,
-                        "random_state": random_state,
-                        "modo_busca": modo_busca,
-                    },
-                )
-
-            # Limiar escolhido apenas com predições out-of-fold do treino.
-            proba_oof = _probabilidades_oof(modelo, X_train, y_train, splits, n_jobs_ext)
-            limiar_cv = escolher_limiar_f1(y_train.to_numpy(), proba_oof)
-            metricas_oof = calcular_metricas(y_train.to_numpy(), proba_oof, limiar_cv)
-
-            if salvar_modelos:
-                (dir_saida / "modelos").mkdir(parents=True, exist_ok=True)
-                joblib.dump(
-                    {"modelo": modelo, "colunas": colunas_treino, "limiar_cv": limiar_cv},
-                    dir_saida / "modelos" / f"{spec_treino.nome}__{nome_cenario}.joblib",
-                )
-
-            print(
-                f"\n>>> Cenário '{nome_cenario}' | Treino: {spec_treino.nome} "
-                f"({len(X_train)} imgs, {X_train.shape[1]} features)"
-                f"\n  CV interna ({metrica_busca})={score_cv:.4f} | OOF ROC-AUC={metricas_oof['roc_auc']:.4f} "
-                f"| PR-AUC={metricas_oof['pr_auc']:.4f} | limiar_cv={limiar_cv:.3f}"
-            )
-
-            for spec_teste in datasets_teste:
-                df_test = datasets_carregados[spec_teste.nome]
-                X_test, y_test, grupos_test = _preparar_matriz_teste(
-                    df_test, colunas_treino, grupos=grupos_por_dataset[spec_teste.nome]
-                )
-
-                y_proba = modelo.predict_proba(X_test)[:, 1]
-                m05 = calcular_metricas(y_test.to_numpy(), y_proba, LIMIAR_PADRAO)
-                mcv = calcular_metricas(y_test.to_numpy(), y_proba, limiar_cv)
-                ic = bootstrap_ic(
-                    y_test.to_numpy(), y_proba, grupos_test.to_numpy(), limiar_cv, n_boot, random_state
-                )
-
-                print(
-                    f"  [Treino: {spec_treino.nome} -> Teste: {spec_teste.nome}] "
-                    f"Acc={m05['acuracia']:.4f} | Prec={m05['precisao']:.4f} | Rec={m05['recall']:.4f} | "
-                    f"F1={m05['f1']:.4f} | ROC-AUC={m05['roc_auc']:.4f} | PR-AUC={m05['pr_auc']:.4f}"
-                )
-                print(
-                    f"  Com limiar_cv={limiar_cv:.3f}: Prec={mcv['precisao']:.4f} | "
-                    f"Rec={mcv['recall']:.4f} | F1={mcv['f1']:.4f}"
-                )
-                if ic:
-                    print(
-                        f"  IC95% ROC-AUC=[{ic['roc_auc_ic_inf']:.3f}, {ic['roc_auc_ic_sup']:.3f}] | "
-                        f"PR-AUC=[{ic['pr_auc_ic_inf']:.3f}, {ic['pr_auc_ic_sup']:.3f}]"
-                    )
-                print("  Matriz de Confusão (limiar 0.5) [linhas=real (0,1), colunas=previsto (0,1)]:")
-                print(confusion_matrix(y_test, (y_proba >= LIMIAR_PADRAO).astype(int), labels=[0, 1]))
-
-                _imprimir_distribuicao_suspeita(
-                    y_real=y_test,
-                    y_proba=y_proba,
-                    titulo=f"Suspeita | Treino={spec_treino.nome} -> Teste={spec_teste.nome} ({nome_cenario})",
-                    limiar_medio=limiar_medio,
-                    limiar_alto=limiar_alto,
-                )
-
-                linha: dict = {
-                    "dataset_treino": spec_treino.nome,
-                    "dataset_teste": spec_teste.nome,
-                    "cenario": nome_cenario,
-                    "n_features": int(X_train.shape[1]),
-                    "n_treino": int(len(X_train)),
-                    "n_teste": int(len(X_test)),
-                    "metrica_busca": metrica_busca,
-                    "cv_score_treino": score_cv,
-                    "oof_roc_auc_treino": metricas_oof["roc_auc"],
-                    "oof_pr_auc_treino": metricas_oof["pr_auc"],
-                    "limiar_cv": limiar_cv,
-                    "sem_atalhos": bool(sem_atalhos),
-                    "agrupamento_treino": modo_por_dataset[spec_treino.nome],
-                    "contaminacao_cv": contaminacao_cv,
-                }
-                linha.update(m05)
-                linha.update({f"{k}_cv": v for k, v in mcv.items() if k not in ("roc_auc", "pr_auc")})
-                linha.update(ic)
-                resumo_linhas.append(linha)
-
-    df_resumo = pd.DataFrame(resumo_linhas)
-    caminho_resumo = dir_saida / "resumo_cruzado.csv"
-    df_resumo.to_csv(caminho_resumo, index=False)
-
-    colunas_print = [
-        "dataset_treino", "dataset_teste", "cenario", "n_features",
-        "cv_score_treino", "f1", "f1_cv", "roc_auc", "pr_auc",
-    ]
-    print("\n=== Resumo Geral (Treino em 1 Dataset -> Teste nos Demais, 7 Cenários) ===")
-    print(df_resumo[colunas_print].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
-    print(f"\n[Saída] Resumo completo salvo em: {caminho_resumo}")
-    return df_resumo
+    return resultados
 
 
-if __name__ == "__main__":
+def executar_experimento_cruzado(
+    n_splits: int = 5,
+    random_state: int = 42,
+    colunas_excluir: list[str] | None = None,
+    sem_atalhos: bool = False,
+    metrica_busca: str = "f1",
+    reprocessar: bool = False,
+    rebuscar_hiperparametros: bool = False,
+    modo_busca: str = "grid",
+    n_iter: int = 30,
+    n_boot: int = 500,
+    limiar_medio: float = 0.35,
+    limiar_alto: float = 0.65,
+    saida_rel_dir: str = "analysis_results/cross_dataset",
+    salvar_modelos: bool = False,
+    agrupamento: str = "auto",
+    max_frac_componente: float = 0.5,
+) -> pd.DataFrame:
+    """Para cada dataset e cada um dos 7 cenários, treina em 100% do dataset e testa nos demais."""
+    return executar_experimentos(
+        experimentos=("cruzado",),
+        n_splits=n_splits,
+        random_state=random_state,
+        colunas_excluir=colunas_excluir,
+        sem_atalhos=sem_atalhos,
+        metrica_busca=metrica_busca,
+        reprocessar=reprocessar,
+        rebuscar_hiperparametros=rebuscar_hiperparametros,
+        modo_busca=modo_busca,
+        n_iter=n_iter,
+        n_boot=n_boot,
+        limiar_medio=limiar_medio,
+        limiar_alto=limiar_alto,
+        saida_rel_dir=saida_rel_dir,
+        salvar_modelos=salvar_modelos,
+        agrupamento=agrupamento,
+        max_frac_componente=max_frac_componente,
+    )["cruzado"]
+
+
+def _construir_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Treina modelos nos 7 cenários de features em cada dataset e avalia nos demais."
+        description="Treina modelos nos 7 cenários de features: teste cruzado entre datasets, holdout "
+        "treino/teste por dataset e experimento com dados conjuntos."
+    )
+    parser.add_argument(
+        "--experimentos",
+        nargs="+",
+        choices=list(EXPERIMENTOS_DISPONIVEIS),
+        default=list(EXPERIMENTOS_DISPONIVEIS),
+        help="Quais experimentos rodar (padrão: todos).",
+    )
+    parser.add_argument(
+        "--frac-teste",
+        type=float,
+        default=0.30,
+        help="Fração de teste do holdout e do experimento conjunto (padrão 0.30 = divisão 70/30).",
+    )
+    parser.add_argument(
+        "--purgar-treino",
+        action="store_true",
+        help="Remove do treino do holdout/conjunto as imagens que compartilham imagem de origem com o teste.",
     )
     parser.add_argument("--folds", type=int, default=5, help="Número de folds agrupados na seleção.")
     parser.add_argument("--seed", type=int, default=42, help="Semente aleatória.")
@@ -1117,9 +1637,14 @@ if __name__ == "__main__":
     )
     parser.add_argument("--limiar-medio", type=float, default=0.35, help="Limiar para faixa média.")
     parser.add_argument("--limiar-alto", type=float, default=0.65, help="Limiar para faixa alta.")
-    args = parser.parse_args()
+    return parser
 
-    executar_experimento_cruzado(
+
+if __name__ == "__main__":
+    args = _construir_parser().parse_args()
+
+    executar_experimentos(
+        experimentos=args.experimentos,
         n_splits=args.folds,
         random_state=args.seed,
         colunas_excluir=args.drop_cols,
@@ -1136,4 +1661,6 @@ if __name__ == "__main__":
         salvar_modelos=args.salvar_modelos,
         agrupamento=args.agrupamento,
         max_frac_componente=args.max_frac_componente,
+        frac_teste=args.frac_teste,
+        purgar_treino=args.purgar_treino,
     )
