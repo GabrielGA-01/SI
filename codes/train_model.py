@@ -1,5 +1,6 @@
 import argparse
 import importlib
+import json
 from pathlib import Path
 import warnings
 import numpy as np
@@ -23,6 +24,53 @@ warnings.filterwarnings(
     category=UserWarning,
 )
 
+CHAVES_HIPERPARAMETROS = (
+    "rf__n_estimators",
+    "rf__max_depth",
+    "rf__min_samples_leaf",
+    "rf__min_samples_split",
+    "rf__max_features",
+    "rf__class_weight",
+)
+
+GRADE_COMPLETA_HIPERPARAMETROS: dict[str, list] = {
+    "rf__n_estimators": [400, 500],
+    "rf__max_depth": [8, 10],
+    "rf__min_samples_leaf": [1, 2],
+    "rf__min_samples_split": [2, 3, 4],
+    "rf__max_features": ["sqrt", "log2"],
+    "rf__class_weight": ["balanced", "balanced_subsample"],
+}
+
+
+def _carregar_param_grid_salvo(caminho_json: Path) -> dict[str, list] | None:
+    """Carrega melhores hiperparâmetros salvos em JSON e converte em grade fixa."""
+    if not caminho_json.is_file():
+        return None
+
+    with caminho_json.open("r", encoding="utf-8") as f:
+        dados = json.load(f)
+
+    if not isinstance(dados, dict):
+        raise ValueError(f"Formato inválido em {caminho_json}: esperado um objeto JSON.")
+
+    faltantes = [chave for chave in CHAVES_HIPERPARAMETROS if chave not in dados]
+    if faltantes:
+        raise ValueError(
+            f"Arquivo de hiperparâmetros {caminho_json} sem chaves obrigatórias: {', '.join(faltantes)}"
+        )
+
+    return {chave: [dados[chave]] for chave in CHAVES_HIPERPARAMETROS}
+
+
+def _salvar_melhores_hiperparametros(caminho_json: Path, melhores_params: dict) -> None:
+    """Salva os melhores hiperparâmetros encontrados ao final da execução."""
+    caminho_json.parent.mkdir(parents=True, exist_ok=True)
+    payload = {chave: melhores_params[chave] for chave in CHAVES_HIPERPARAMETROS if chave in melhores_params}
+    with caminho_json.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
 
 def _carregar_modulo_pre_processamento():
     """Carrega codes/pre_processing.py de forma resiliente."""
@@ -34,6 +82,7 @@ def _carregar_modulo_pre_processamento():
     raise ModuleNotFoundError(
         "Não foi possível importar 'pre_processing.py'. Verifique se o arquivo existe em codes/pre_processing.py."
     )
+
 
 def _garantir_features_columbia(
     caminho_csv: Path,
@@ -341,12 +390,13 @@ def avaliar_random_forest(
     dataset_path: Path | None = None,
     casia_dir: Path | None = None,
     casia_features_path: Path | None = None,
-    n_splits: int = 5,
+    n_splits: int = 4,
     test_size: float = 0.30,
     random_state: int = 42,
     colunas_excluir: list[str] | None = None,
     metrica_busca: str = "f1",
     reprocessar: bool = False,
+    rebuscar_hiperparametros: bool = False,
     avaliar_casia: bool = True,
     limiar_medio: float = 0.35,
     limiar_alto: float = 0.65,
@@ -370,7 +420,6 @@ def avaliar_random_forest(
         else project_root / "analysis_results" / "features" / "casia_v1" / "dataset_features.csv"
     )
 
-    # 1. Garante os dados do Columbia via pré-processamento quando necessário
     caminho_csv_columbia = _garantir_features_columbia(
         caminho_csv=caminho_csv_columbia,
         reprocessar=reprocessar,
@@ -425,14 +474,17 @@ def avaliar_random_forest(
         ),
     ])
 
-    param_grid = {
-        "rf__class_weight": ["balanced"],
-        "rf__max_depth": [8],
-        "rf__max_features": ["log2"],
-        "rf__min_samples_leaf": [1],
-        "rf__min_samples_split": [3],
-        "rf__n_estimators": [400],
-    }
+    caminho_hyperparams = script_dir / "hyperparams" / "hyperparams.json"
+    param_grid_salvo = (
+        None if rebuscar_hiperparametros else _carregar_param_grid_salvo(caminho_hyperparams)
+    )
+
+    if param_grid_salvo is not None:
+        param_grid = param_grid_salvo
+        print(f"[Hiperparâmetros] Carregados de: {caminho_hyperparams}")
+    else:
+        param_grid = dict(GRADE_COMPLETA_HIPERPARAMETROS)
+        print("[Hiperparâmetros] Arquivo não encontrado (ou rebusca solicitada); buscando em toda a grade.")
 
     n_combinacoes = int(np.prod([len(v) for v in param_grid.values()]))
     modo_busca = (
@@ -469,6 +521,9 @@ def avaliar_random_forest(
     )
 
     grid.fit(X_train, y_train, groups=grupos_train)
+
+    _salvar_melhores_hiperparametros(caminho_hyperparams, grid.best_params_)
+    print(f"[Hiperparâmetros] Melhores parâmetros salvos em: {caminho_hyperparams}")
 
     melhor_idx = grid.best_index_
     print(f"\n=== Configuração Selecionada ({modo_busca} | {n_splits_efetivo} folds agrupados | refit={refit_key}) ===")
@@ -518,7 +573,6 @@ def avaliar_random_forest(
     for nome_feat, peso in importancias.head(20).items():
         print(f"{nome_feat:28s}: {peso:.4f}")
 
-    # 2. Após treino e teste no Columbia, prepara e avalia no CASIA V1 (Au/ e Sp/)
     if avaliar_casia:
         avaliar_em_casia_v1(
             modelo_treinado=melhor_modelo,
@@ -560,6 +614,11 @@ if __name__ == "__main__":
         help="Força rodar o pré-processamento novamente mesmo que os CSVs já existam.",
     )
     parser.add_argument(
+        "--rebuscar-hiperparametros",
+        action="store_true",
+        help="Ignora codes/hyperparams/hyperparams.json existente e executa nova busca em toda a grade.",
+    )
+    parser.add_argument(
         "--sem-casia",
         action="store_true",
         help="Executa apenas treino e teste no Columbia, sem avaliar no CASIA V1.",
@@ -578,6 +637,7 @@ if __name__ == "__main__":
         colunas_excluir=args.drop_cols,
         metrica_busca=args.metrica,
         reprocessar=args.reprocessar,
+        rebuscar_hiperparametros=args.rebuscar_hiperparametros,
         avaliar_casia=not args.sem_casia,
         limiar_medio=args.limiar_medio,
         limiar_alto=args.limiar_alto,
