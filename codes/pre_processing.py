@@ -397,6 +397,54 @@ def rodar_pre_processamento(
     return dataset, saida_csv
 
 
+def rodar_pre_processamento_columbia(
+    data_dir: Path,
+    features_dir: Path,
+) -> pd.DataFrame:
+    """Gera as três análises Columbia e agrega os CSVs em features por imagem."""
+    data_path = Path(data_dir)
+    features_path = Path(features_dir)
+    features_path.mkdir(parents=True, exist_ok=True)
+
+    if __package__:
+        from .frequency import rodar_analise_frequencia
+        from .geometry import rodar_analise_geometria
+        from .mix import rodar_analise_mista
+    else:
+        from frequency import rodar_analise_frequencia
+        from geometry import rodar_analise_geometria
+        from mix import rodar_analise_mista
+
+    with tempfile.TemporaryDirectory(prefix="columbia_processing_") as tmp:
+        maps_path = Path(tmp)
+        rodar_analise_frequencia(
+            data_dir=data_path,
+            maps_dir=maps_path / "frequency",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+        rodar_analise_geometria(
+            data_dir=data_path,
+            maps_dir=maps_path / "geometry",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+        rodar_analise_mista(
+            data_dir=data_path,
+            maps_dir=maps_path / "mixed",
+            features_dir=features_path,
+            salvar_mapas=False,
+        )
+
+    dataset, _ = rodar_pre_processamento(
+        features_dir=features_path,
+        output_csv=features_path / "dataset_features.csv",
+        salvar_dataset=True,
+        exibir_linhas=0,
+    )
+    return dataset
+
+
 def _vincular_ou_copiar(origem: Path, destino: Path) -> None:
     """Cria link simbólico; onde não for permitido (ex.: Windows sem privilégio), copia o arquivo."""
     try:

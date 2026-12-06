@@ -20,6 +20,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import warnings
 
 import joblib
@@ -343,7 +344,22 @@ def _garantir_features_dataset(
         pre_mod = _carregar_modulo_pre_processamento()
         print(f"[Pré-processamento | {spec.nome}] Gerando features em: {caminho_csv}")
 
-        if spec.nome == "casia_v1":
+        if spec.nome == "columbia":
+            if not hasattr(pre_mod, "rodar_pre_processamento_columbia"):
+                raise NotImplementedError(
+                    "Função 'rodar_pre_processamento_columbia' não encontrada em pre_processing.py."
+                )
+            df = pre_mod.rodar_pre_processamento_columbia(
+                data_dir=project_root / spec.data_rel_dir,
+                features_dir=caminho_csv.parent,
+            )
+            if not isinstance(df, pd.DataFrame) or df.empty:
+                raise ValueError(f"Pré-processamento de '{spec.nome}' não retornou dados.")
+            if not caminho_csv.is_file():
+                raise FileNotFoundError(
+                    f"Arquivo de features de '{spec.nome}' não foi criado em: {caminho_csv}"
+                )
+        elif spec.nome == "casia_v1":
             if not hasattr(pre_mod, "rodar_pre_processamento_casia"):
                 raise NotImplementedError(
                     "Função 'rodar_pre_processamento_casia' não encontrada em pre_processing.py."
@@ -394,14 +410,131 @@ def _garantir_features_dataset(
     return df
 
 
-def _extrair_grupo_origem(df: pd.DataFrame) -> pd.Series:
-    """Agrupa subimagens pela imagem de origem (prefixo antes de '_sub_').
+_CATEGORIAS_CASIA = "ani|arc|art|cha|nat|pla|sec|txt"
+# Au_{categoria}_{4 dígitos}  ->  fonte "{categoria}{4 dígitos}"
+_RE_AU_CASIA = re.compile(rf"^Au_({_CATEGORIAS_CASIA})_(\d{{4}})$", re.IGNORECASE)
+# Fonte citada dentro do nome de um Sp: {categoria}{4 dígitos}, sem '_' entre eles
+_RE_FONTE_CASIA = re.compile(rf"^({_CATEGORIAS_CASIA})(\d{{4}})$", re.IGNORECASE)
+
+MODOS_AGRUPAMENTO = ("auto", "componentes", "primaria")
+
+
+def _fontes_da_imagem(image_id: object) -> list[str]:
+    """Imagens de origem (conteúdo) que compõem uma imagem.
+
+    CASIA:
+      * Au_{cat}_{NNNN}                      -> ["catNNNN"]
+      * Sp_<...>_<cat1NNNN>_<cat2NNNN>_<...> -> ["cat1NNNN", "cat2NNNN"]  (4º e 5º trechos entre '_')
+    Demais nomes (ex.: Columbia): prefixo antes de '_sub_' (ou o nome inteiro).
+    """
+    nome = str(image_id).strip()
+    if Path(nome).suffix.lower() in EXTENSOES_IMAGEM:
+        nome = nome[: -len(Path(nome).suffix)]
+
+    m = _RE_AU_CASIA.match(nome)
+    if m:
+        return [f"{m.group(1).lower()}{m.group(2)}"]
+
+    partes = nome.split("_")
+    if partes[0] == "Sp" and len(partes) >= 6:
+        fontes = [p.lower() for p in partes[4:6] if _RE_FONTE_CASIA.match(p)]
+        if len(fontes) == 2:
+            return fontes
+
+    return [nome.split("_sub_")[0]]
+
+
+def _fontes_por_linha(df: pd.DataFrame) -> list[list[str]]:
+    if "image_id" not in df.columns:
+        return [[f"linha{i}"] for i in range(len(df))]
+    return [_fontes_da_imagem(x) for x in df["image_id"]]
+
+
+def _componentes_conexas(fontes_por_linha: list[list[str]]) -> list[str]:
+    """Une imagens que compartilham qualquer fonte (union-find); devolve a raiz da componente de cada linha."""
+    pai: dict[str, str] = {}
+
+    def achar(x: str) -> str:
+        pai.setdefault(x, x)
+        while pai[x] != x:
+            pai[x] = pai[pai[x]]
+            x = pai[x]
+        return x
+
+    for fontes in fontes_por_linha:
+        for outra in fontes[1:]:
+            ra, rb = achar(fontes[0]), achar(outra)
+            if ra != rb:
+                pai[rb] = ra
+    return [achar(f[0]) for f in fontes_por_linha]
+
+
+def _resolver_agrupamento(
+    df: pd.DataFrame,
+    modo: str = "auto",
+    max_frac_componente: float = 0.5,
+) -> tuple[pd.Series, str, float]:
+    """Agrupa por imagem de origem. Devolve (grupos, modo efetivo, fração da maior componente).
+
+    componentes: uma Au e todo Sp que a usa (e, em cadeia, os Sp que compartilham outra fonte) ficam no
+        mesmo grupo -> sem vazamento de conteúdo entre folds, mas a cadeia pode formar uma componente gigante.
+    primaria: agrupa só pela primeira fonte (4º trecho do nome); resta vazamento pela segunda fonte.
+    auto: componentes; se a maior componente passar de `max_frac_componente` das imagens (a CV ficaria
+        inviável/desbalanceada), recua para primaria.
+    """
+    if modo not in MODOS_AGRUPAMENTO:
+        raise ValueError(f"Modo de agrupamento inválido: {modo!r}. Opções: {MODOS_AGRUPAMENTO}")
+    if "image_id" not in df.columns:
+        return pd.Series(np.arange(len(df)).astype(str), index=df.index), modo, 0.0
+
+    fontes = _fontes_por_linha(df)
+    primaria = pd.Series([f[0] for f in fontes], index=df.index)
+    if modo == "primaria":
+        return primaria, "primaria", float(primaria.value_counts().iloc[0] / max(len(primaria), 1))
+
+    raizes = pd.Series(_componentes_conexas(fontes), index=df.index)
+    maior = float(raizes.value_counts().iloc[0] / max(len(raizes), 1))
+    if modo == "auto" and maior > max_frac_componente:
+        return primaria, "primaria", maior
+    return raizes, "componentes", maior
+
+
+def _extrair_grupo_origem(
+    df: pd.DataFrame,
+    modo: str = "auto",
+    max_frac_componente: float = 0.5,
+) -> pd.Series:
+    """Grupo de origem de cada linha (ver `_resolver_agrupamento`).
 
     Sem 'image_id', cada linha vira seu próprio grupo.
     """
+    return _resolver_agrupamento(df, modo, max_frac_componente)[0]
+
+
+def _fracao_contaminada(
+    fontes: list[list[str]],
+    splits: list[tuple[np.ndarray, np.ndarray]],
+) -> float:
+    """Fração média das imagens de validação com ALGUMA fonte também presente no treino do fold.
+
+    Mede o vazamento de conteúdo que o agrupamento escolhido deixa passar (0 = nenhum).
+    """
+    fracs = []
+    for idx_tr, idx_val in splits:
+        fontes_treino = {f for i in idx_tr for f in fontes[i]}
+        fracs.append(np.mean([any(f in fontes_treino for f in fontes[i]) for i in idx_val]))
+    return float(np.mean(fracs)) if fracs else 0.0
+
+
+def _contar_sp_sem_fontes(df: pd.DataFrame) -> int:
+    """Quantos nomes 'Sp_*' não seguiram o padrão com duas fontes (ficam como grupo próprio)."""
     if "image_id" not in df.columns:
-        return pd.Series(np.arange(len(df)).astype(str), index=df.index)
-    return df["image_id"].astype(str).str.strip().str.split("_sub_").str[0]
+        return 0
+    return sum(
+        1
+        for nome in df["image_id"].astype(str)
+        if nome.strip().startswith("Sp_") and len(_fontes_da_imagem(nome)) != 2
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -415,6 +548,7 @@ def _preparar_matriz_treino(
     df: pd.DataFrame,
     colunas: list[str],
     extras_excluir: set[str],
+    grupos: pd.Series | None = None,
 ) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Extrai X numérico, y inteiro e grupos de origem para as colunas do cenário."""
     desejadas = [c for c in colunas if c not in extras_excluir]
@@ -430,19 +564,24 @@ def _preparar_matriz_treino(
     if todas_nan:
         print(f"[AVISO] Features totalmente NaN no treino (serão descartadas pelo imputer): {todas_nan}")
 
-    return X, df["alvo_splicing"].astype(int), _extrair_grupo_origem(df)
+    if grupos is None:
+        grupos = _extrair_grupo_origem(df)
+    return X, df["alvo_splicing"].astype(int), grupos
 
 
 def _preparar_matriz_teste(
     df: pd.DataFrame,
     colunas_treino: list[str],
+    grupos: pd.Series | None = None,
 ) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Alinha o teste exatamente às colunas do treino (ausentes viram NaN e são imputadas)."""
     ausentes = [c for c in colunas_treino if c not in df.columns]
     if ausentes:
         print(f"[AVISO] Features do treino ausentes no teste (imputadas): {ausentes}")
     X = _para_numerico(df.reindex(columns=colunas_treino))
-    return X, df["alvo_splicing"].astype(int), _extrair_grupo_origem(df)
+    if grupos is None:
+        grupos = _extrair_grupo_origem(df)
+    return X, df["alvo_splicing"].astype(int), grupos
 
 
 # ----------------------------------------------------------------------------
@@ -704,6 +843,8 @@ def executar_experimento_cruzado(
     limiar_alto: float = 0.65,
     saida_rel_dir: str = "analysis_results/cross_dataset",
     salvar_modelos: bool = False,
+    agrupamento: str = "auto",
+    max_frac_componente: float = 0.5,
 ) -> pd.DataFrame:
     """Para cada dataset e cada um dos 7 cenários, treina em 100% do dataset e testa nos demais."""
     script_dir = Path(__file__).resolve().parent
@@ -732,6 +873,27 @@ def executar_experimento_cruzado(
     if inexistentes:
         print(f"[AVISO] Colunas em --drop-cols inexistentes em todos os datasets (ignoradas): {inexistentes}")
 
+    # Grupos de origem calculados uma vez por dataset (CV do treino e bootstrap do teste usam os mesmos).
+    grupos_por_dataset: dict[str, pd.Series] = {}
+    modo_por_dataset: dict[str, str] = {}
+    for nome, df_ds in datasets_carregados.items():
+        grupos, modo_ef, maior_frac = _resolver_agrupamento(df_ds, agrupamento, max_frac_componente)
+        grupos_por_dataset[nome] = grupos
+        modo_por_dataset[nome] = modo_ef
+        print(
+            f"[Agrupamento | {nome}] modo={modo_ef} | {grupos.nunique()} grupos para {len(df_ds)} imagens | "
+            f"maior componente por fontes compartilhadas = {maior_frac:.1%}"
+        )
+        if agrupamento == "auto" and modo_ef == "primaria" and maior_frac > max_frac_componente:
+            print(
+                f"[AVISO | {nome}] Imagens ligadas por fontes compartilhadas formam uma componente com "
+                f"{maior_frac:.1%} do dataset (> {max_frac_componente:.0%}); agrupando apenas pela fonte "
+                "primária. A CV interna ainda pode ter vazamento pela segunda fonte (ver contaminação abaixo)."
+            )
+        n_sp_sem = _contar_sp_sem_fontes(df_ds)
+        if n_sp_sem:
+            print(f"[AVISO | {nome}] {n_sp_sem} nomes 'Sp_*' não seguem o padrão de duas fontes (grupo próprio).")
+
     resumo_linhas: list[dict] = []
 
     for spec_treino in DATASETS_EXPLICITOS:
@@ -739,14 +901,17 @@ def executar_experimento_cruzado(
         datasets_teste = [s for s in DATASETS_EXPLICITOS if s.nome != spec_treino.nome]
 
         y_all = df_train["alvo_splicing"].astype(int)
-        grupos_all = _extrair_grupo_origem(df_train)
+        grupos_all = grupos_por_dataset[spec_treino.nome]
         # Mesmas dobras para todos os cenários do dataset: comparação entre cenários mais justa.
         splits, k_usado = _resolver_splits(y_all, grupos_all, n_splits, random_state)
+        contaminacao_cv = _fracao_contaminada(_fontes_por_linha(df_train), splits)
 
         print(
             f"\n======================================================================"
             f"\nDATASET DE TREINO (100%): {spec_treino.nome} ({len(df_train)} imagens, CV com {k_usado} folds)"
             f"\nDatasets de teste: {[s.nome for s in datasets_teste]}"
+            f"\nContaminação de fonte na CV: {contaminacao_cv:.1%} das imagens de validação compartilham "
+            f"alguma imagem de origem com o treino do fold"
             f"\n======================================================================"
         )
 
@@ -755,6 +920,7 @@ def executar_experimento_cruzado(
                 df=df_train,
                 colunas=list(cols_cenario),
                 extras_excluir=extras_excluir,
+                grupos=grupos_all,
             )
             colunas_treino = list(X_train.columns)
 
@@ -815,7 +981,9 @@ def executar_experimento_cruzado(
 
             for spec_teste in datasets_teste:
                 df_test = datasets_carregados[spec_teste.nome]
-                X_test, y_test, grupos_test = _preparar_matriz_teste(df_test, colunas_treino)
+                X_test, y_test, grupos_test = _preparar_matriz_teste(
+                    df_test, colunas_treino, grupos=grupos_por_dataset[spec_teste.nome]
+                )
 
                 y_proba = modelo.predict_proba(X_test)[:, 1]
                 m05 = calcular_metricas(y_test.to_numpy(), y_proba, LIMIAR_PADRAO)
@@ -862,6 +1030,8 @@ def executar_experimento_cruzado(
                     "oof_pr_auc_treino": metricas_oof["pr_auc"],
                     "limiar_cv": limiar_cv,
                     "sem_atalhos": bool(sem_atalhos),
+                    "agrupamento_treino": modo_por_dataset[spec_treino.nome],
+                    "contaminacao_cv": contaminacao_cv,
                 }
                 linha.update(m05)
                 linha.update({f"{k}_cv": v for k, v in mcv.items() if k not in ("roc_auc", "pr_auc")})
@@ -931,6 +1101,20 @@ if __name__ == "__main__":
         help="Pasta de saída (relativa à raiz do projeto) para CSV e modelos.",
     )
     parser.add_argument("--salvar-modelos", action="store_true", help="Salva cada modelo treinado (.joblib).")
+    parser.add_argument(
+        "--agrupamento",
+        choices=list(MODOS_AGRUPAMENTO),
+        default="auto",
+        help="Como agrupar imagens que compartilham imagem de origem (CASIA: Au_/Sp_). 'componentes' une "
+        "toda a cadeia de fontes compartilhadas; 'primaria' usa só a primeira fonte; 'auto' usa "
+        "componentes e recua para primaria se a maior componente passar de --max-frac-componente.",
+    )
+    parser.add_argument(
+        "--max-frac-componente",
+        type=float,
+        default=0.5,
+        help="Fração máxima do dataset aceita na maior componente antes do recuo para 'primaria'.",
+    )
     parser.add_argument("--limiar-medio", type=float, default=0.35, help="Limiar para faixa média.")
     parser.add_argument("--limiar-alto", type=float, default=0.65, help="Limiar para faixa alta.")
     args = parser.parse_args()
@@ -950,4 +1134,6 @@ if __name__ == "__main__":
         limiar_alto=args.limiar_alto,
         saida_rel_dir=args.saida,
         salvar_modelos=args.salvar_modelos,
+        agrupamento=args.agrupamento,
+        max_frac_componente=args.max_frac_componente,
     )

@@ -11,6 +11,45 @@ import pre_processing as pp
 import experimento_cruzado as ec
 
 
+def test_pre_processamento_columbia_gera_tres_analises(monkeypatch, tmp_path):
+    import frequency
+    import geometry
+    import mix
+
+    chamadas = []
+    for nome, modulo, funcao in (
+        ("frequencia", frequency, "rodar_analise_frequencia"),
+        ("geometria", geometry, "rodar_analise_geometria"),
+        ("mista", mix, "rodar_analise_mista"),
+    ):
+        monkeypatch.setattr(
+            modulo,
+            funcao,
+            lambda _nome=nome, **kwargs: chamadas.append((_nome, kwargs)),
+        )
+
+    dataset_esperado = pd.DataFrame({"label": ["4cam_auth"]})
+    monkeypatch.setattr(
+        pp,
+        "rodar_pre_processamento",
+        lambda **kwargs: (dataset_esperado, kwargs["output_csv"]),
+    )
+    data_dir = tmp_path / "data" / "columbia"
+    features_dir = tmp_path / "features" / "columbia"
+
+    dataset = pp.rodar_pre_processamento_columbia(data_dir, features_dir)
+
+    assert dataset is dataset_esperado
+    assert [nome for nome, _ in chamadas] == ["frequencia", "geometria", "mista"]
+    for _, kwargs in chamadas:
+        assert kwargs["data_dir"] == data_dir
+        assert kwargs["features_dir"] == features_dir
+        assert kwargs["salvar_mapas"] is False
+    assert chamadas[0][1]["maps_dir"].name == "frequency"
+    assert chamadas[1][1]["maps_dir"].name == "geometry"
+    assert chamadas[2][1]["maps_dir"].name == "mixed"
+
+
 def _janelas(valores, label="4cam_auth", image_id="a.tif", validos=None, col="z_ruido"):
     df = pd.DataFrame({"image_id": image_id, "label": label, col: valores})
     if validos is not None:

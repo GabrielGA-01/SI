@@ -63,7 +63,7 @@ data/
 
 `4cam_auth/` contém as 183 imagens autênticas e `4cam_splc/` as 180 imagens
 spliced. Os scripts leem os arquivos TIFF diretamente dessas duas pastas; os
-arquivos compactados são apenas cópias do dataset e não são lidos pelas análises.
+arquivos compactados     são apenas cópias do dataset e não são lidos pelas análises.
 
 CASIA dataset:
 Au_{ani, arc, art, cha, nat, pla, sec, txt}_{numero 4 digitos}.jpg

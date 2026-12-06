@@ -1,6 +1,24 @@
+"""Análise mista: halo de bordas (gradiente) e PRNU (resíduo de sensor) por janela.
+
+Referência PRNU
+---------------
+A referência de cada resolução é a média dos resíduos das imagens AUTÊNTICAS daquela resolução.
+Para que a correlação não dependa do rótulo, TODA imagem é comparada a uma referência feita de
+exatamente (n_aut - 1) imagens autênticas que NÃO incluem a própria imagem:
+
+  * autêntica X     -> (soma - resíduo(X)) / (n_aut - 1)      (leave-one-out)
+  * adulterada      -> (soma - resíduo(primeira autêntica)) / (n_aut - 1)
+
+Sem isso, a autêntica fazia parte da própria referência (correlação inflada) e a adulterada não:
+em um teste com classes estatisticamente idênticas, o `prnu_corr` separava as classes com AUC 1.0.
+O número de imagens na referência é igual nas duas classes para que o ruído da referência também
+não distinga os rótulos.
+"""
+
 import argparse
 from pathlib import Path
 import time
+
 import cv2
 import numpy as np
 import pandas as pd
@@ -36,7 +54,14 @@ COLUNAS_PRNU = [
     "z_prnu_corr_anomalia",
 ]
 
+LABEL_AUTENTICA = "4cam_auth"
+NOME_CSV_IGNORADAS = "imagens_ignoradas_mista.csv"
+MAD_PARA_SIGMA = 1.4826
 
+
+# ----------------------------------------------------------------------------
+# Métricas por bloco (implementações de referência, usadas também nos testes)
+# ----------------------------------------------------------------------------
 def _calcular_borda_halo(
     grad_mag: np.ndarray,
     r0: int,
@@ -77,48 +102,8 @@ def _extrair_residuo_prnu(gray_f32: np.ndarray) -> np.ndarray:
     residuo = gray_f32 - suavizado
     med = float(np.median(residuo))
     mad = float(np.median(np.abs(residuo - med)))
-    escala = 1.4826 * mad + 1e-6
+    escala = MAD_PARA_SIGMA * mad + 1e-6
     return (residuo - med) / escala
-
-
-def _estimar_referencia_prnu_por_resolucao(
-    residuos: list[np.ndarray] | dict[tuple[int, int], np.ndarray],
-    contagens: dict[tuple[int, int], int] | None = None,
-) -> dict[tuple[int, int], np.ndarray]:
-    """Estima referências por resolução a partir de resíduos ou somas acumuladas."""
-    if isinstance(residuos, dict):
-        if contagens is None:
-            raise ValueError("As contagens são obrigatórias ao fornecer somas PRNU acumuladas.")
-
-        refs_por_shape: dict[tuple[int, int], np.ndarray] = {}
-        for shape_alvo, soma in residuos.items():
-            if contagens.get(shape_alvo, 0) < 2:
-                continue
-
-            ref = soma / np.float32(contagens[shape_alvo])
-            ref -= float(np.mean(ref))
-            norma = float(np.linalg.norm(ref))
-            if norma >= 1e-6:
-                refs_por_shape[shape_alvo] = ref / norma
-        return refs_por_shape
-
-    grupos_por_shape: dict[tuple[int, int], list[np.ndarray]] = {}
-    for res in residuos:
-        grupos_por_shape.setdefault(res.shape, []).append(res)
-
-    refs_por_shape: dict[tuple[int, int], np.ndarray] = {}
-    for shape_alvo, compativeis in grupos_por_shape.items():
-        if len(compativeis) < 2:
-            continue
-
-        pilha = np.stack(compativeis, axis=0).astype(np.float32)
-        ref = np.mean(pilha, axis=0)
-        ref -= float(np.mean(ref))
-        norma = float(np.linalg.norm(ref))
-        if norma >= 1e-6:
-            refs_por_shape[shape_alvo] = ref / norma
-
-    return refs_por_shape
 
 
 def _correlacao_bloco_prnu(bloco_res: np.ndarray, bloco_ref: np.ndarray | None) -> float:
@@ -134,13 +119,141 @@ def _correlacao_bloco_prnu(bloco_res: np.ndarray, bloco_ref: np.ndarray | None) 
     return float(np.sum(a * b) / denom)
 
 
+# ----------------------------------------------------------------------------
+# Métricas em todas as janelas de uma vez (imagem integral, O(1) por janela)
+# ----------------------------------------------------------------------------
+def _posicoes(h: int, w: int, block_size: int, step: int) -> tuple[np.ndarray, np.ndarray]:
+    return (
+        np.arange(0, h - block_size + 1, step),
+        np.arange(0, w - block_size + 1, step),
+    )
+
+
+def _somas_janelas(arr: np.ndarray, block_size: int, step: int) -> np.ndarray:
+    """Soma de `arr` em cada janela (n_rows, n_cols), via imagem integral em float64."""
+    h, w = arr.shape
+    ii = cv2.integral(np.ascontiguousarray(arr, dtype=np.float64), sdepth=cv2.CV_64F)
+    rs, cs = _posicoes(h, w, block_size, step)
+    r1, c1 = rs + block_size, cs + block_size
+    return ii[np.ix_(r1, c1)] - ii[np.ix_(rs, c1)] - ii[np.ix_(r1, cs)] + ii[np.ix_(rs, cs)]
+
+
+def _variancia_janelas(gray: np.ndarray, block_size: int, step: int) -> np.ndarray:
+    n = float(block_size * block_size)
+    g = gray.astype(np.float64)
+    media = _somas_janelas(g, block_size, step) / n
+    media_quad = _somas_janelas(g * g, block_size, step) / n
+    return np.maximum(media_quad - media ** 2, 0.0)
+
+
+def _rms_janelas(res: np.ndarray, block_size: int, step: int) -> np.ndarray:
+    n = float(block_size * block_size)
+    r = res.astype(np.float64)
+    return np.sqrt(np.maximum(_somas_janelas(r * r, block_size, step) / n, 0.0))
+
+
+def _correlacao_janelas(res: np.ndarray, ref: np.ndarray, block_size: int, step: int) -> np.ndarray:
+    """Versão vetorizada de `_correlacao_bloco_prnu` para todas as janelas."""
+    n = float(block_size * block_size)
+    a = res.astype(np.float64)
+    b = ref.astype(np.float64)
+    s_a = _somas_janelas(a, block_size, step)
+    s_b = _somas_janelas(b, block_size, step)
+    s_aa = _somas_janelas(a * a, block_size, step)
+    s_bb = _somas_janelas(b * b, block_size, step)
+    s_ab = _somas_janelas(a * b, block_size, step)
+
+    cov = s_ab - s_a * s_b / n
+    denom = np.sqrt(np.maximum(s_aa - s_a ** 2 / n, 0.0)) * np.sqrt(np.maximum(s_bb - s_b ** 2 / n, 0.0))
+    fraco = denom < 1e-6
+    return np.where(fraco, 0.0, cov / np.where(fraco, 1.0, denom))
+
+
+# ----------------------------------------------------------------------------
+# Referência PRNU
+# ----------------------------------------------------------------------------
+def _normalizar_referencia(soma: np.ndarray, n_ref: int) -> np.ndarray | None:
+    """Média dos `n_ref` resíduos somados, sem média e com norma unitária (None se degenerada)."""
+    ref = soma / float(n_ref)
+    ref = ref - float(np.mean(ref))
+    norma = float(np.linalg.norm(ref))
+    if norma < 1e-6:
+        return None
+    return ref / norma
+
+
+# ----------------------------------------------------------------------------
+# Imagem
+# ----------------------------------------------------------------------------
+def _ler_imagem(caminho: Path) -> np.ndarray | None:
+    """Lê a imagem como está, sem depender de caminho ASCII (cv2.imread falha com acentos no Windows)."""
+    try:
+        dados = np.fromfile(str(caminho), dtype=np.uint8)
+    except OSError:
+        return None
+    if dados.size == 0:
+        return None
+    return cv2.imdecode(dados, cv2.IMREAD_UNCHANGED)
+
+
+def _salvar_png(caminho: Path, imagem: np.ndarray) -> bool:
+    ok, buf = cv2.imencode(".png", imagem)
+    if not ok:
+        return False
+    buf.tofile(str(caminho))
+    return True
+
+
+def _para_u8(img: np.ndarray) -> np.ndarray:
+    """Converte para 8 bits sem alterar o contraste das imagens que já são 8 bits.
+
+    O original esticava SEMPRE o histograma por min/max; isso mudava `textura_var` (e portanto
+    `bloco_valido`, que usa limiar absoluto) e o gradiente conforme o contraste de cada imagem.
+    """
+    if img.dtype == np.uint8:
+        return img
+    if img.dtype == np.uint16:
+        return cv2.convertScaleAbs(img, alpha=1.0 / 257.0)
+    return cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+
+
+def _para_cinza_u8(img: np.ndarray) -> np.ndarray:
+    """Tons de cinza de 8 bits a partir de 1, 2 (cinza+alfa), 3 (BGR) ou 4 (BGRA) canais."""
+    u8 = _para_u8(img)
+    if u8.ndim == 2:
+        return u8
+    canais = u8.shape[2]
+    if canais in (1, 2):
+        return np.ascontiguousarray(u8[:, :, 0])
+    if canais == 3:
+        return cv2.cvtColor(u8, cv2.COLOR_BGR2GRAY)
+    return cv2.cvtColor(u8, cv2.COLOR_BGRA2GRAY)
+
+
+def _tabela_janelas(nome: str, label: str, rs: np.ndarray, cs: np.ndarray, var: np.ndarray, var_minima: float):
+    n_rows, n_cols = len(rs), len(cs)
+    r_idx, c_idx = np.meshgrid(np.arange(n_rows), np.arange(n_cols), indexing="ij")
+    r_idx, c_idx = r_idx.ravel(), c_idx.ravel()
+    var = var.ravel()
+    return {
+        "image_id": nome,
+        "label": label,
+        "win_r": r_idx,
+        "win_c": c_idx,
+        "y0": rs[r_idx],
+        "x0": cs[c_idx],
+        "textura_var": var,
+        "bloco_valido": var >= var_minima,
+    }
+
+
 def _normalizar_z_mad(
     df: pd.DataFrame,
     col_valor: str,
     col_z: str,
     usar_abs_desvio: bool = False,
 ) -> pd.DataFrame:
-    """Calcula escore z robusto via MAD usando apenas blocos válidos quando possível."""
+    """Calcula escore z robusto via MAD (por imagem) usando apenas blocos válidos quando possível."""
     base_df = df[df["bloco_valido"]]
     if base_df.empty:
         base_df = df
@@ -161,7 +274,7 @@ def _normalizar_z_mad(
         numerador = vals - mediana
 
     # Preserva NaN quando o valor original é ausente (ex.: sem referência PRNU)
-    df[col_z] = numerador / (1.4826 * mad + eps)
+    df[col_z] = numerador / (MAD_PARA_SIGMA * mad + eps)
     return df
 
 
@@ -174,6 +287,7 @@ def rodar_analise_mista(
     data_dir: Path | None = None,
     maps_dir: Path | None = None,
     features_dir: Path | None = None,
+    min_imagens_referencia: int = 2,
 ):
     # Limite heurístico prático para estabilidade de janelas/filtros; validar empiricamente
     if block_size < 16:
@@ -182,6 +296,8 @@ def rodar_analise_mista(
         raise ValueError("O parâmetro 'step' deve ser > 0 e <= block_size.")
     if margem_halo <= 0:
         raise ValueError("O parâmetro 'margem_halo' deve ser > 0 para comparar com a vizinhança.")
+    if min_imagens_referencia < 2:
+        raise ValueError("O parâmetro 'min_imagens_referencia' deve ser >= 2.")
 
     tempo_inicio_total = time.perf_counter()
 
@@ -197,7 +313,7 @@ def rodar_analise_mista(
     features_path.mkdir(parents=True, exist_ok=True)
 
     fontes = [
-        ("4cam_auth", columbia_dir / "4cam_auth"),
+        (LABEL_AUTENTICA, columbia_dir / LABEL_AUTENTICA),
         ("4cam_splc", columbia_dir / "4cam_splc"),
     ]
 
@@ -212,288 +328,245 @@ def rodar_analise_mista(
             for arquivo in pasta.rglob("*")
             if arquivo.is_file() and arquivo.suffix.lower() in EXTENSOES_IMAGEM
         )
+        # Os CSVs são chaveados por (image_id=nome do arquivo, label): nomes repetidos em
+        # subpastas diferentes colidiriam silenciosamente nas etapas seguintes.
+        nomes = pd.Series([a.name for a in arquivos])
+        repetidos = sorted(nomes[nomes.duplicated()].unique())
+        if repetidos:
+            raise ValueError(
+                f"Nomes de arquivo repetidos em '{label}' (ex.: {repetidos[:5]}); "
+                "renomeie para que cada imagem tenha um nome único."
+            )
         arquivos_por_fonte.append((label, arquivos))
         total_imagens += len(arquivos)
         if salvar_mapas:
             (maps_path / label).mkdir(parents=True, exist_ok=True)
 
-    # Acumula resíduos por rótulo/resolução; a segunda passagem os recalcula imagem a imagem.
-    dados_imagens: list[tuple[str, Path, str | None]] = []
-    somas_por_label: dict[str, dict[tuple[int, int], np.ndarray]] = {}
-    contagens_por_label: dict[str, dict[tuple[int, int], int]] = {}
-    imagens_carregadas = 0
-    inicio_lote_carregamento = time.perf_counter()
+    if total_imagens == 0:
+        raise FileNotFoundError(f"Nenhuma imagem encontrada em {columbia_dir} (4cam_auth / 4cam_splc).")
 
-    def ler_gray(img_path: Path) -> tuple[np.ndarray, np.ndarray] | None:
-        img = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
-        if img is None:
-            return None
-
-        # Preserve a radiometria 8-bit original para PRNU; outras features mantêm a normalização atual.
-        gray_prnu = None
-        if img.dtype == np.uint8:
-            if img.ndim == 2:
-                gray_prnu = img
-            else:
-                bgr_original = (
-                    img
-                    if img.shape[2] == 3
-                    else cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
-                )
-                gray_prnu = cv2.cvtColor(bgr_original, cv2.COLOR_BGR2GRAY)
-
-        if img.ndim == 2:
-            gray_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-        else:
-            img_u8 = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-            bgr = img_u8 if img_u8.shape[2] == 3 else cv2.cvtColor(img_u8, cv2.COLOR_BGRA2BGR)
-            gray_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-
-        gray_prnu_f32 = (
-            gray_u8.astype(np.float32)
-            if gray_prnu is None
-            else gray_prnu.astype(np.float32)
-        )
-        return gray_u8, gray_prnu_f32
-
-    def reportar_carregamento() -> None:
-        nonlocal inicio_lote_carregamento
-        if imagens_carregadas % 50 != 0:
-            return
-        tempo_lote = time.perf_counter() - inicio_lote_carregamento
-        print(
-            f"[Mista] Pré-processamento PRNU: {imagens_carregadas}/{total_imagens} "
-            f"imagens; últimas 50: {tempo_lote:.2f}s total, "
-            f"{tempo_lote / 50:.2f}s/imagem em média.",
-            flush=True,
-        )
-        inicio_lote_carregamento = time.perf_counter()
+    # ------------------------------------------------------------------
+    # 1ª passagem: soma dos resíduos das imagens AUTÊNTICAS por resolução
+    # ------------------------------------------------------------------
+    soma_por_shape: dict[tuple[int, int], np.ndarray] = {}
+    contagem_por_shape: dict[tuple[int, int], int] = {}
+    primeira_por_shape: dict[tuple[int, int], np.ndarray] = {}
+    falhas_primeira_passagem: dict[Path, str] = {}
+    inicio_lote = time.perf_counter()
+    n_autenticas = 0
 
     for label, arquivos in arquivos_por_fonte:
-        somas_por_label.setdefault(label, {})
-        contagens_por_label.setdefault(label, {})
+        if label != LABEL_AUTENTICA:
+            continue
         for img_path in arquivos:
-            imagem_lida = ler_gray(img_path)
-            if imagem_lida is None:
-                dados_imagens.append((label, img_path, "falha ao ler"))
-                imagens_carregadas += 1
-                reportar_carregamento()
+            n_autenticas += 1
+            if n_autenticas % 50 == 0:
+                tempo_lote = time.perf_counter() - inicio_lote
+                print(
+                    f"[Mista] Referência PRNU: {n_autenticas} autênticas lidas; "
+                    f"últimas 50: {tempo_lote:.2f}s ({tempo_lote / 50:.2f}s/imagem).",
+                    flush=True,
+                )
+                inicio_lote = time.perf_counter()
+
+            img = _ler_imagem(img_path)
+            if img is None:
+                falhas_primeira_passagem[img_path] = "falha ao ler"
+                continue
+            gray = _para_cinza_u8(img)
+            if gray.shape[0] < block_size or gray.shape[1] < block_size:
+                falhas_primeira_passagem[img_path] = "menor que block_size"
                 continue
 
-            gray_u8, gray_prnu_f32 = imagem_lida
-            h, w = gray_u8.shape
-            if h < block_size or w < block_size:
-                dados_imagens.append((label, img_path, "menor que block_size"))
-                imagens_carregadas += 1
-                reportar_carregamento()
-                continue
-
-            residuo_prnu = _extrair_residuo_prnu(gray_prnu_f32)
-            shape = residuo_prnu.shape
-            if shape in somas_por_label[label]:
-                somas_por_label[label][shape] += residuo_prnu
-                contagens_por_label[label][shape] += 1
+            residuo = _extrair_residuo_prnu(gray.astype(np.float32))
+            shape = residuo.shape
+            if shape in soma_por_shape:
+                soma_por_shape[shape] += residuo
+                contagem_por_shape[shape] += 1
             else:
-                somas_por_label[label][shape] = residuo_prnu.copy()
-                contagens_por_label[label][shape] = 1
-            dados_imagens.append((label, img_path, None))
-            imagens_carregadas += 1
-            reportar_carregamento()
+                soma_por_shape[shape] = residuo.astype(np.float64)
+                contagem_por_shape[shape] = 1
+                primeira_por_shape[shape] = residuo.copy()
 
-    # Usa referência apenas das imagens autênticas quando disponível, evitando contaminação
-    # por regiões adulteradas da pasta de splicing
-    # Prioriza referência autêntica por resolução, mantendo fallback para a própria fonte
-    refs_auth_por_resolucao = _estimar_referencia_prnu_por_resolucao(
-        somas_por_label.get("4cam_auth", {}),
-        contagens_por_label.get("4cam_auth", {}),
-    )
-    refs_prnu_por_label: dict[str, dict[tuple[int, int], np.ndarray]] = {}
-    for label, somas in somas_por_label.items():
-        refs_proprias = _estimar_referencia_prnu_por_resolucao(
-            somas,
-            contagens_por_label[label],
-        )
-        if label == "4cam_splc":
-            refs_combinadas = dict(refs_proprias)
-            refs_combinadas.update(refs_auth_por_resolucao)
-            refs_prnu_por_label[label] = refs_combinadas
-        else:
-            refs_prnu_por_label[label] = refs_proprias
-
-    registros_bordas = []
-    registros_prnu = []
+    # ------------------------------------------------------------------
+    # 2ª passagem: análise por imagem
+    # ------------------------------------------------------------------
+    cache_ref_adulteradas: dict[tuple[int, int], np.ndarray | None] = {}
+    tabelas_bordas: list[pd.DataFrame] = []
+    tabelas_prnu: list[pd.DataFrame] = []
+    ignoradas: list[dict] = []
+    total_por_label: dict[str, int] = {}
+    sem_ref_por_label: dict[str, int] = {}
     processadas = 0
-    imagens_ignoradas: dict[str, int] = {}
-    inicio_lote_analise = time.perf_counter()
+    inicio_lote = time.perf_counter()
 
     def reportar_analise() -> None:
-        nonlocal inicio_lote_analise
+        nonlocal inicio_lote
         if processadas % 50 != 0:
             return
-        tempo_lote = time.perf_counter() - inicio_lote_analise
+        tempo_lote = time.perf_counter() - inicio_lote
         print(
             f"[Mista] Progresso: {processadas}/{total_imagens} imagens; "
             f"últimas 50: {tempo_lote:.2f}s total, "
             f"{tempo_lote / 50:.2f}s/imagem em média.",
             flush=True,
         )
-        inicio_lote_analise = time.perf_counter()
+        inicio_lote = time.perf_counter()
 
-    for label, img_path, motivo_skip in dados_imagens:
-        processadas += 1
+    for label, arquivos in arquivos_por_fonte:
+        for img_path in arquivos:
+            processadas += 1
 
-        if motivo_skip is not None:
-            motivo = motivo_skip
-            imagens_ignoradas[motivo] = imagens_ignoradas.get(motivo, 0) + 1
-            reportar_analise()
-            continue
+            motivo = falhas_primeira_passagem.get(img_path)
+            gray_u8 = None
+            if motivo is None:
+                img = _ler_imagem(img_path)
+                if img is None:
+                    motivo = "falha ao ler"
+                else:
+                    gray_u8 = _para_cinza_u8(img)
+                    if gray_u8.shape[0] < block_size or gray_u8.shape[1] < block_size:
+                        motivo = "menor que block_size"
+            if motivo is not None:
+                ignoradas.append({"image_id": img_path.name, "label": label, "motivo": motivo})
+                reportar_analise()
+                continue
 
-        imagem_lida = ler_gray(img_path)
-        if imagem_lida is None:
-            motivo = "falha ao ler na segunda passagem"
-        else:
-            gray_u8, gray_prnu_f32 = imagem_lida
-            if gray_u8.shape[0] < block_size or gray_u8.shape[1] < block_size:
-                motivo = "menor que block_size na segunda passagem"
+            gray_f32 = gray_u8.astype(np.float32)
+            h, w = gray_f32.shape
+            residuo_prnu = _extrair_residuo_prnu(gray_f32)
+
+            # Referência com (n_aut - 1) autênticas, sem incluir a própria imagem (ver docstring do módulo)
+            shape = (h, w)
+            n_ref = contagem_por_shape.get(shape, 0) - 1
+            ref_prnu = None
+            if n_ref >= min_imagens_referencia:
+                if label == LABEL_AUTENTICA:
+                    ref_prnu = _normalizar_referencia(soma_por_shape[shape] - residuo_prnu, n_ref)
+                else:
+                    if shape not in cache_ref_adulteradas:
+                        cache_ref_adulteradas[shape] = _normalizar_referencia(
+                            soma_por_shape[shape] - primeira_por_shape[shape], n_ref
+                        )
+                    ref_prnu = cache_ref_adulteradas[shape]
+
+            total_por_label[label] = total_por_label.get(label, 0) + 1
+            if ref_prnu is None:
+                sem_ref_por_label[label] = sem_ref_por_label.get(label, 0) + 1
+
+            gx = cv2.Sobel(gray_f32, cv2.CV_32F, 1, 0, ksize=3)
+            gy = cv2.Sobel(gray_f32, cv2.CV_32F, 0, 1, ksize=3)
+            grad_mag = np.hypot(gx, gy)
+
+            rs, cs = _posicoes(h, w, block_size, step)
+            n_rows, n_cols = len(rs), len(cs)
+
+            var = _variancia_janelas(gray_f32, block_size, step)
+            prnu_rms = _rms_janelas(residuo_prnu, block_size, step)
+            if ref_prnu is not None:
+                prnu_corr = _correlacao_janelas(residuo_prnu, ref_prnu, block_size, step)
             else:
-                motivo = None
+                prnu_corr = np.full((n_rows, n_cols), np.nan)
 
-        if motivo is not None:
-            imagens_ignoradas[motivo] = imagens_ignoradas.get(motivo, 0) + 1
-            print(f"[Mista] Imagem ignorada ({motivo}): {img_path}", flush=True)
-            reportar_analise()
-            continue
+            borda = np.empty(n_rows * n_cols, dtype=np.float64)
+            k = 0
+            for r0 in rs:
+                for c0 in cs:
+                    borda[k] = _calcular_borda_halo(
+                        grad_mag, int(r0), int(r0) + block_size, int(c0), int(c0) + block_size,
+                        margem_halo=margem_halo,
+                    )
+                    k += 1
 
-        gray_f32 = gray_u8.astype(np.float32)
-        residuo_prnu = _extrair_residuo_prnu(gray_prnu_f32)
-        h, w = gray_f32.shape
-        ref_prnu = refs_prnu_por_label.get(label, {}).get((h, w))
+            meta = _tabela_janelas(img_path.name, label, rs, cs, var, var_minima)
+            df_bordas_img = _normalizar_z_mad(
+                pd.DataFrame({**meta, "borda_halo": borda})[COLUNAS_BORDAS[:-1]],
+                col_valor="borda_halo",
+                col_z="z_borda",
+                usar_abs_desvio=False,
+            )
+            df_prnu_img = pd.DataFrame({
+                **meta,
+                "prnu_rms": prnu_rms.ravel(),
+                "prnu_corr": prnu_corr.ravel(),
+            })[COLUNAS_PRNU[:-2]]
+            df_prnu_img = _normalizar_z_mad(df_prnu_img, "prnu_rms", "z_prnu_rms", usar_abs_desvio=False)
+            df_prnu_img = _normalizar_z_mad(df_prnu_img, "prnu_corr", "z_prnu_corr_anomalia", usar_abs_desvio=True)
 
-        gx = cv2.Sobel(gray_f32, cv2.CV_32F, 1, 0, ksize=3)
-        gy = cv2.Sobel(gray_f32, cv2.CV_32F, 0, 1, ksize=3)
-        grad_mag = np.hypot(gx, gy)
+            tabelas_bordas.append(df_bordas_img)
+            tabelas_prnu.append(df_prnu_img)
 
-        posicoes_y = list(range(0, h - block_size + 1, step))
-        posicoes_x = list(range(0, w - block_size + 1, step))
+            if salvar_mapas:
+                grade_borda = borda.reshape(n_rows, n_cols).astype(np.float32)
+                grade_prnu_rms = prnu_rms.astype(np.float32)
 
-        n_rows = len(posicoes_y)
-        n_cols = len(posicoes_x)
-
-        grade_borda = np.zeros((n_rows, n_cols), dtype=np.float32)
-        grade_prnu_rms = np.zeros((n_rows, n_cols), dtype=np.float32)
-
-        linhas_bordas_img = []
-        linhas_prnu_img = []
-
-        for r_idx, r0 in enumerate(posicoes_y):
-            r1 = r0 + block_size
-            for c_idx, c0 in enumerate(posicoes_x):
-                c1 = c0 + block_size
-
-                bloco_gray = gray_f32[r0:r1, c0:c1]
-                bloco_res = residuo_prnu[r0:r1, c0:c1]
-                bloco_ref = ref_prnu[r0:r1, c0:c1] if ref_prnu is not None else None
-
-                textura_var = float(np.var(bloco_gray))
-                bloco_valido = textura_var >= var_minima
-
-                borda_halo = _calcular_borda_halo(
-                    grad_mag,
-                    r0,
-                    r1,
-                    c0,
-                    c1,
-                    margem_halo=margem_halo,
+                vis_borda = cv2.normalize(grade_borda, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+                vis_borda = cv2.applyColorMap(
+                    cv2.resize(vis_borda, (w, h), interpolation=cv2.INTER_LINEAR),
+                    cv2.COLORMAP_TURBO,
                 )
-                prnu_rms = float(np.sqrt(np.mean(np.square(bloco_res))))
-                prnu_corr = _correlacao_bloco_prnu(bloco_res, bloco_ref)
 
-                grade_borda[r_idx, c_idx] = borda_halo
-                grade_prnu_rms[r_idx, c_idx] = prnu_rms
+                vis_prnu = cv2.normalize(grade_prnu_rms, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+                vis_prnu = cv2.applyColorMap(
+                    cv2.resize(vis_prnu, (w, h), interpolation=cv2.INTER_LINEAR),
+                    cv2.COLORMAP_VIRIDIS,
+                )
 
-                meta_base = {
-                    "image_id": img_path.name,
-                    "label": label,
-                    "win_r": r_idx,
-                    "win_c": c_idx,
-                    "y0": r0,
-                    "x0": c0,
-                    "textura_var": textura_var,
-                    "bloco_valido": bloco_valido,
-                }
+                orig_bgr = cv2.cvtColor(gray_u8, cv2.COLOR_GRAY2BGR)
+                painel = cv2.hconcat([orig_bgr, vis_borda, vis_prnu])
 
-                linhas_bordas_img.append({
-                    **meta_base,
-                    "borda_halo": borda_halo,
-                })
-                linhas_prnu_img.append({
-                    **meta_base,
-                    "prnu_rms": prnu_rms,
-                    "prnu_corr": prnu_corr,
-                })
+                out_mapa = maps_path / label / f"{img_path.stem}_misto.png"
+                out_mapa.parent.mkdir(parents=True, exist_ok=True)
+                if not _salvar_png(out_mapa, painel):
+                    print(f"[Mista] Aviso: não foi possível salvar o mapa {out_mapa}", flush=True)
 
-        df_bordas_img = _normalizar_z_mad(
-            pd.DataFrame(linhas_bordas_img, columns=COLUNAS_BORDAS[:-1]),
-            col_valor="borda_halo",
-            col_z="z_borda",
-            usar_abs_desvio=False,
-        )
+            reportar_analise()
 
-        df_prnu_img = _normalizar_z_mad(
-            pd.DataFrame(linhas_prnu_img, columns=COLUNAS_PRNU[:-2]),
-            col_valor="prnu_rms",
-            col_z="z_prnu_rms",
-            usar_abs_desvio=False,
-        )
-        df_prnu_img = _normalizar_z_mad(
-            df_prnu_img,
-            col_valor="prnu_corr",
-            col_z="z_prnu_corr_anomalia",
-            usar_abs_desvio=True,
-        )
+    def _concatenar(tabelas: list[pd.DataFrame], colunas: list[str]) -> pd.DataFrame:
+        if not tabelas:
+            return pd.DataFrame(columns=colunas)
+        return pd.concat(tabelas, ignore_index=True)[colunas]
 
-        registros_bordas.extend(df_bordas_img.to_dict("records"))
-        registros_prnu.extend(df_prnu_img.to_dict("records"))
-
-        if salvar_mapas:
-            vis_borda = cv2.normalize(grade_borda, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-            vis_borda = cv2.applyColorMap(
-                cv2.resize(vis_borda, (w, h), interpolation=cv2.INTER_LINEAR),
-                cv2.COLORMAP_TURBO,
-            )
-
-            vis_prnu = cv2.normalize(grade_prnu_rms, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-            vis_prnu = cv2.applyColorMap(
-                cv2.resize(vis_prnu, (w, h), interpolation=cv2.INTER_LINEAR),
-                cv2.COLORMAP_VIRIDIS,
-            )
-
-            orig_bgr = cv2.cvtColor(gray_u8, cv2.COLOR_GRAY2BGR)
-            painel = cv2.hconcat([orig_bgr, vis_borda, vis_prnu])
-
-            out_mapa = maps_path / label / f"{img_path.stem}_misto.png"
-            out_mapa.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(out_mapa), painel)
-
-        reportar_analise()
-
-    df_bordas = pd.DataFrame(registros_bordas, columns=COLUNAS_BORDAS)
-    df_prnu = pd.DataFrame(registros_prnu, columns=COLUNAS_PRNU)
+    df_bordas = _concatenar(tabelas_bordas, COLUNAS_BORDAS)
+    df_prnu = _concatenar(tabelas_prnu, COLUNAS_PRNU)
 
     csv_bordas = features_path / "bordas_halo.csv"
     csv_prnu = features_path / "ruido_prnu.csv"
+    csv_ignoradas = features_path / NOME_CSV_IGNORADAS
 
     df_bordas.to_csv(csv_bordas, index=False)
     df_prnu.to_csv(csv_prnu, index=False)
+    if ignoradas:
+        pd.DataFrame(ignoradas).to_csv(csv_ignoradas, index=False)
+    elif csv_ignoradas.is_file():
+        csv_ignoradas.unlink()  # remove resíduo de execução anterior
 
     tempo_total = time.perf_counter() - tempo_inicio_total
-    detalhes_ignoradas = ", ".join(
-        f"{motivo}: {quantidade}" for motivo, quantidade in imagens_ignoradas.items()
-    ) or "nenhuma"
+    por_motivo: dict[str, int] = {}
+    for r in ignoradas:
+        por_motivo[r["motivo"]] = por_motivo.get(r["motivo"], 0) + 1
+    detalhes_ignoradas = ", ".join(f"{m}: {q}" for m, q in por_motivo.items()) or "nenhuma"
     print(
         f"\n[Mista] Concluído: {processadas}/{total_imagens} imagens processadas "
         f"em {tempo_total:.2f}s; ignoradas: {detalhes_ignoradas}."
     )
+    if ignoradas:
+        exemplos = [f"{r['label']}/{r['image_id']}" for r in ignoradas[:5]]
+        print(f"[Mista] Aviso: {len(ignoradas)} imagens ignoradas (ex.: {exemplos}). Lista em: {csv_ignoradas}")
+
+    # A ausência de referência vira `tem_ref_prnu = 0` no pré-processamento; se ela for mais comum
+    # em uma classe do que na outra, essa feature vira um atalho para o rótulo.
+    resumo_ref = {
+        lab: f"{sem_ref_por_label.get(lab, 0)}/{tot} sem referência"
+        for lab, tot in total_por_label.items()
+    }
+    print(f"[Mista] Referência PRNU por rótulo: {resumo_ref}")
+    fracs = {lab: sem_ref_por_label.get(lab, 0) / tot for lab, tot in total_por_label.items() if tot}
+    if len(fracs) > 1 and max(fracs.values()) - min(fracs.values()) > 0.05:
+        print(
+            "[Mista] Aviso: a fração de imagens sem referência PRNU difere entre os rótulos; "
+            "considere remover 'tem_ref_prnu' (--drop-cols tem_ref_prnu)."
+        )
     return df_bordas, df_prnu, csv_bordas, csv_prnu
 
 
@@ -506,6 +579,12 @@ if __name__ == "__main__":
     parser.add_argument("--data-dir", type=Path, default=None, help="Diretório base do dataset.")
     parser.add_argument("--maps-dir", type=Path, default=None, help="Diretório de saída dos mapas.")
     parser.add_argument("--features-dir", type=Path, default=None, help="Diretório de saída dos CSVs.")
+    parser.add_argument(
+        "--min-imagens-referencia",
+        type=int,
+        default=2,
+        help="Mínimo de imagens autênticas (por resolução) na referência PRNU.",
+    )
     parser.add_argument(
         "--no-maps",
         action="store_true",
@@ -522,6 +601,7 @@ if __name__ == "__main__":
         data_dir=args.data_dir,
         maps_dir=args.maps_dir,
         features_dir=args.features_dir,
+        min_imagens_referencia=args.min_imagens_referencia,
     )
     print(f"[Mista] Janelas processadas: {len(df_b)}")
     print(f"[Mista] CSV de bordas/halo salvo em: {out_b}")

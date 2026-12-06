@@ -1,8 +1,0 @@
-{
-  "rf__n_estimators": 400,
-  "rf__max_depth": 8,
-  "rf__min_samples_leaf": 2,
-  "rf__min_samples_split": 2,
-  "rf__max_features": "log2",
-  "rf__class_weight": "balanced"
-}

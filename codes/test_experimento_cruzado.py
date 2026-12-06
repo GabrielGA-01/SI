@@ -10,6 +10,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import experimento_cruzado as ec
 
 
+def test_gera_analises_columbia_quando_features_nao_existirem(monkeypatch, tmp_path):
+    spec = next(ds for ds in ec.DATASETS_EXPLICITOS if ds.nome == "columbia")
+    chamadas = {}
+    df_gerado = pd.DataFrame({"label": ["4cam_auth"], "ruido_mad_mediana": [1.0]})
+
+    class PreProcessamentoFake:
+        @staticmethod
+        def rodar_pre_processamento_columbia(**kwargs):
+            chamadas.update(kwargs)
+            output = kwargs["features_dir"] / "dataset_features.csv"
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.touch()
+            return df_gerado
+
+    monkeypatch.setattr(ec, "_carregar_modulo_pre_processamento", lambda: PreProcessamentoFake)
+
+    df = ec._garantir_features_dataset(spec, tmp_path)
+
+    assert df["alvo_splicing"].tolist() == [0]
+    assert chamadas == {
+        "data_dir": tmp_path / spec.data_rel_dir,
+        "features_dir": (tmp_path / spec.features_rel_csv).parent,
+    }
+
+
 def test_sete_cenarios_sem_colunas_duplicadas():
     assert len(ec.CENARIOS_FEATURES) == 7
     for nome, cols in ec.CENARIOS_FEATURES.items():
@@ -21,7 +46,7 @@ def test_sete_cenarios_sem_colunas_duplicadas():
 
 def test_grupo_origem_com_sub():
     df = pd.DataFrame({"image_id": ["a_sub_1.png", "a_sub_2.png", "b.png"]})
-    assert ec._extrair_grupo_origem(df).tolist() == ["a", "a", "b.png"]
+    assert ec._extrair_grupo_origem(df).tolist() == ["a", "a", "b"]
 
 
 def test_grupo_origem_sem_image_id():
@@ -107,3 +132,115 @@ def test_matriz_teste_alinha_colunas_ausentes():
     X, y, _ = ec._preparar_matriz_teste(df, ["a", "b"])
     assert list(X.columns) == ["a", "b"]
     assert X["b"].isna().all()
+
+
+# ----------------------------------------------------------------- agrupamento CASIA
+def _sp(a: str, b: str, n: str = "0300") -> str:
+    return f"Sp_D_CND_A_{a}_{b}_{n}.jpg"
+
+
+def test_fontes_da_imagem_casia_e_outros():
+    assert ec._fontes_da_imagem("Au_pla_0005.jpg") == ["pla0005"]
+    assert ec._fontes_da_imagem("AU_PLA_0005.JPG") == ["pla0005"]
+    assert ec._fontes_da_imagem(_sp("pla0005", "ani0097")) == ["pla0005", "ani0097"]
+    assert ec._fontes_da_imagem(_sp("Pla0005", "ANI0097")) == ["pla0005", "ani0097"]
+    # Sp fora do padrão: vira o próprio nome (grupo próprio)
+    assert ec._fontes_da_imagem("Sp_D_CND_A_xxx0005_ani0097_0300.jpg") == ["Sp_D_CND_A_xxx0005_ani0097_0300"]
+    assert ec._fontes_da_imagem("Sp_D_CND_A.jpg") == ["Sp_D_CND_A"]
+    # Columbia / genérico
+    assert ec._fontes_da_imagem("canon_sub_3.tif") == ["canon"]
+    assert ec._fontes_da_imagem("sem_sub.png") == ["sem_sub"]
+
+
+def _df_casia():
+    return pd.DataFrame({"image_id": [
+        "Au_pla_0005.jpg",                 # 0  \
+        "Au_ani_0097.jpg",                 # 1   } mesma componente via os dois Sp abaixo
+        _sp("pla0005", "ani0097"),         # 2  /
+        _sp("ani0097", "txt0001"),         # 3  /  (cadeia: liga txt0001)
+        "Au_txt_0001.jpg",                 # 4  /
+        "Au_nat_0002.jpg",                 # 5  isolada
+        _sp("nat0002", "arc0003"),         # 6  componente {nat0002, arc0003}
+    ]})
+
+
+def test_componentes_unem_cadeia_de_fontes():
+    g, modo, maior = ec._resolver_agrupamento(_df_casia(), "componentes")
+    assert modo == "componentes"
+    assert g.iloc[[0, 1, 2, 3, 4]].nunique() == 1
+    assert g.iloc[[5, 6]].nunique() == 1
+    assert g.iloc[0] != g.iloc[5]
+    assert maior == pytest.approx(5 / 7)
+
+
+def test_primaria_usa_so_a_primeira_fonte():
+    g, modo, _ = ec._resolver_agrupamento(_df_casia(), "primaria")
+    assert modo == "primaria"
+    assert g.tolist() == ["pla0005", "ani0097", "pla0005", "ani0097", "txt0001", "nat0002", "nat0002"]
+
+
+def test_auto_recua_para_primaria_quando_componente_gigante():
+    df = _df_casia()
+    g, modo, maior = ec._resolver_agrupamento(df, "auto", max_frac_componente=0.5)
+    assert modo == "primaria" and maior == pytest.approx(5 / 7)
+    g2, modo2, _ = ec._resolver_agrupamento(df, "auto", max_frac_componente=0.9)
+    assert modo2 == "componentes"
+    # modo explícito nunca recua
+    assert ec._resolver_agrupamento(df, "componentes", 0.1)[1] == "componentes"
+
+
+def test_agrupamento_modo_invalido_e_sem_image_id():
+    with pytest.raises(ValueError):
+        ec._resolver_agrupamento(_df_casia(), "xyz")
+    g, _, _ = ec._resolver_agrupamento(pd.DataFrame({"x": [1, 2]}), "auto")
+    assert g.tolist() == ["0", "1"]
+
+
+def test_columbia_nao_muda_com_o_agrupamento_novo():
+    df = pd.DataFrame({"image_id": ["a_sub_1.tif", "a_sub_2.tif", "b_sub_1.tif", "c.tif"]})
+    for modo in ec.MODOS_AGRUPAMENTO:
+        assert ec._extrair_grupo_origem(df, modo).tolist() == ["a", "a", "b", "c"]
+
+
+def test_fracao_contaminada_componentes_zero_e_primaria_positiva():
+    # 6 Au + 6 Sp; cada Sp usa uma Au "primária" própria e a MESMA Au "secundária" compartilhada
+    nomes = [f"Au_pla_{i:04d}.jpg" for i in range(1, 7)]
+    nomes += [_sp(f"pla{i:04d}", "ani0001") for i in range(1, 7)]
+    nomes += ["Au_ani_0001.jpg"]
+    df = pd.DataFrame({"image_id": nomes, "alvo_splicing": [0] * 6 + [1] * 6 + [0]})
+    fontes = ec._fontes_por_linha(df)
+    y = df["alvo_splicing"]
+
+    # por componentes tudo vira um único grupo: sem folds possíveis -> contaminação não se aplica;
+    # com 'primaria' há folds, mas a fonte secundária ani0001 vaza entre eles
+    g_prim = ec._extrair_grupo_origem(df, "primaria")
+    splits, _ = ec._resolver_splits(y, g_prim, 3, 0)
+    assert ec._fracao_contaminada(fontes, splits) > 0.5
+
+    # grupos independentes (sem fonte compartilhada) -> nenhuma contaminação
+    nomes2 = [f"Au_pla_{i:04d}.jpg" for i in range(1, 7)] + [_sp(f"pla{i:04d}", f"txt{i:04d}") for i in range(1, 7)]
+    df2 = pd.DataFrame({"image_id": nomes2, "alvo_splicing": [0] * 6 + [1] * 6})
+    g2 = ec._extrair_grupo_origem(df2, "componentes")
+    splits2, _ = ec._resolver_splits(df2["alvo_splicing"], g2, 3, 0)
+    assert ec._fracao_contaminada(ec._fontes_por_linha(df2), splits2) == 0.0
+
+
+def test_folds_por_componentes_nao_compartilham_fontes():
+    rng = np.random.default_rng(0)
+    nomes, alvo = [], []
+    for k in range(30):  # 30 clusters pequenos de conteúdo: 1 Au + 1-2 Sp ligados a ela
+        a = f"pla{k:04d}"
+        nomes.append(f"Au_pla_{k:04d}.jpg"); alvo.append(0)
+        for j in range(int(rng.integers(1, 3))):
+            nomes.append(_sp(a, f"txt{k:04d}", f"{j:04d}")); alvo.append(1)
+    df = pd.DataFrame({"image_id": nomes, "alvo_splicing": alvo})
+    g, modo, maior = ec._resolver_agrupamento(df, "auto")
+    assert modo == "componentes" and maior < 0.1
+    splits, k = ec._resolver_splits(df["alvo_splicing"], g, 5, 1)
+    assert ec._fracao_contaminada(ec._fontes_por_linha(df), splits) == 0.0
+
+
+def test_contar_sp_sem_fontes():
+    df = pd.DataFrame({"image_id": [_sp("pla0005", "ani0097"), "Sp_D_CND_A_xxx_yyy_0001.jpg", "Au_pla_0001.jpg"]})
+    assert ec._contar_sp_sem_fontes(df) == 1
+    assert ec._contar_sp_sem_fontes(pd.DataFrame({"x": [1]})) == 0
