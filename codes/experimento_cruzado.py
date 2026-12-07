@@ -979,6 +979,31 @@ class _Config:
     sem_atalhos: bool
 
 
+def _slug(txt: str) -> str:
+    return re.sub(r"[^0-9A-Za-z+_.-]+", "-", str(txt)).strip("-")
+
+
+def _salvar_predicoes(
+    dir_saida: Path, experimento: str, treino: str, teste: str, cenario: str,
+    df_test: pd.DataFrame, y_test: pd.Series, y_proba: np.ndarray, grupos: pd.Series, limiar_cv: float,
+) -> Path:
+    """Grava a probabilidade prevista de cada imagem de teste (base da análise estatística pareada).
+
+    Um arquivo por (experimento, treino, teste, cenário) em `<saida>/predicoes/`. As linhas seguem a
+    ordem do conjunto de teste, que é a mesma em todos os cenários, o que permite comparação pareada.
+    """
+    pasta = dir_saida / "predicoes"
+    pasta.mkdir(parents=True, exist_ok=True)
+    ids = df_test["image_id"].to_numpy() if "image_id" in df_test.columns else np.arange(len(df_test))
+    caminho = pasta / f"{_slug(experimento)}__{_slug(treino)}__{_slug(teste)}__{_slug(cenario)}.csv"
+    pd.DataFrame({
+        "experimento": experimento, "dataset_treino": treino, "dataset_teste": teste, "cenario": cenario,
+        "image_id": ids, "grupo": grupos.to_numpy(), "y_true": y_test.to_numpy().astype(int),
+        "y_proba": y_proba, "limiar_cv": limiar_cv,
+    }).to_csv(caminho, index=False)
+    return caminho
+
+
 def _ajustar_e_avaliar(
     cfg: _Config,
     nome_cenario: str,
@@ -1071,6 +1096,10 @@ def _ajustar_e_avaliar(
             y_test.to_numpy(), y_proba, grupos_t.to_numpy(), limiar_cv, cfg.n_boot, cfg.random_state
         )
         prevalencia = float(y_test.mean())
+        _salvar_predicoes(
+            cfg.dir_saida, prefixo.get("experimento", "cruzado"), rotulo_treino, nome_teste, nome_cenario,
+            df_test, y_test, y_proba, grupos_t, limiar_cv,
+        )
 
         print(
             f"  [Treino: {rotulo_treino} -> Teste: {nome_teste}] "

@@ -1,0 +1,13 @@
+composto,componente,n_combinacoes,delta_medio,vitorias_composto,derrotas_composto,p,p_holm
+frequencia+geometrica,frequencia,7,-0.007794965669315511,3,4,0.375,1.0
+frequencia+geometrica,geometrica,7,0.06760863920407997,5,2,0.078125,0.78125
+frequencia+geometrica+misto,frequencia,7,0.08993894002506184,6,1,0.078125,0.78125
+frequencia+geometrica+misto,geometrica,7,0.16534254489845734,5,2,0.078125,0.78125
+frequencia+geometrica+misto,misto,7,-0.02814936189524649,2,5,0.296875,1.0
+frequencia+geometrica+misto,frequencia+geometrica,7,0.09773390569437734,5,2,0.078125,0.78125
+frequencia+geometrica+misto,frequencia+misto,7,0.001010212878174686,2,5,0.9375,1.0
+frequencia+geometrica+misto,geometrica+misto,7,-0.022889111628848824,4,3,0.9375,1.0
+frequencia+misto,frequencia,7,0.08892872714688714,5,2,0.109375,0.78125
+frequencia+misto,misto,7,-0.029159574773421175,2,5,0.375,1.0
+geometrica+misto,geometrica,7,0.18823165652730614,6,1,0.046875,0.5625
+geometrica+misto,misto,7,-0.005260250266397664,1,6,0.046875,0.5625
