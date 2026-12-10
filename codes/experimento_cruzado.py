@@ -27,6 +27,7 @@ import math
 import os
 from pathlib import Path
 import re
+import time
 import warnings
 
 import joblib
@@ -142,7 +143,6 @@ FEATURES_MISTO: tuple[str, ...] = (
     "z_prnu_corr_anom_std",
     "z_prnu_corr_anom_frac_alto",
     "tem_ref_prnu",
-    "n_janelas",
     "frac_bloco_valido",
     "textura_var_mediana",
 )
@@ -157,7 +157,6 @@ GRUPOS_FEATURES: dict[str, tuple[str, ...]] = {
 # (o modelo aprenderia tamanho/formato do dataset em vez de evidência de adulteração).
 # Use --sem-atalhos para removê-las e medir o quanto o resultado depende delas.
 FEATURES_ATALHO_POTENCIAL: tuple[str, ...] = (
-    "n_janelas",
     "frac_bloco_valido",
     "tem_ref_prnu",
     "n_segmentos",
@@ -1438,7 +1437,7 @@ def executar_experimentos(
     limiar_medio: float = 0.35,
     limiar_alto: float = 0.65,
     saida_rel_dir: str = "analysis_results/cross_dataset",
-    salvar_modelos: bool = False,
+    salvar_modelos: bool = True,
     agrupamento: str = "auto",
     max_frac_componente: float = 0.5,
     frac_teste: float = 0.30,
@@ -1556,7 +1555,7 @@ def executar_experimento_cruzado(
     limiar_medio: float = 0.35,
     limiar_alto: float = 0.65,
     saida_rel_dir: str = "analysis_results/cross_dataset",
-    salvar_modelos: bool = False,
+    salvar_modelos: bool = True,
     agrupamento: str = "auto",
     max_frac_componente: float = 0.5,
 ) -> pd.DataFrame:
@@ -1623,7 +1622,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sem-atalhos",
         action="store_true",
-        help="Remove features dependentes de resolução/formato (n_janelas, n_linhas, ...).",
+        help="Remove features potencialmente dependentes de resolução/formato (n_linhas, comp_soma, ...).",
     )
     parser.add_argument(
         "--reprocessar",
@@ -1649,7 +1648,20 @@ def _construir_parser() -> argparse.ArgumentParser:
         default="analysis_results/cross_dataset",
         help="Pasta de saída (relativa à raiz do projeto) para CSV e modelos.",
     )
-    parser.add_argument("--salvar-modelos", action="store_true", help="Salva cada modelo treinado (.joblib).")
+    salvar_modelos = parser.add_mutually_exclusive_group()
+    salvar_modelos.add_argument(
+        "--salvar-modelos",
+        dest="salvar_modelos",
+        action="store_true",
+        help="Salva cada modelo treinado (.joblib; comportamento padrão).",
+    )
+    salvar_modelos.add_argument(
+        "--nao-salvar-modelos",
+        dest="salvar_modelos",
+        action="store_false",
+        help="Não salva os modelos treinados.",
+    )
+    parser.set_defaults(salvar_modelos=True)
     parser.add_argument(
         "--agrupamento",
         choices=list(MODOS_AGRUPAMENTO),
@@ -1670,26 +1682,30 @@ def _construir_parser() -> argparse.ArgumentParser:
 
 
 if __name__ == "__main__":
-    args = _construir_parser().parse_args()
+    tempo_inicio_total = time.perf_counter()
+    try:
+        args = _construir_parser().parse_args()
 
-    executar_experimentos(
-        experimentos=args.experimentos,
-        n_splits=args.folds,
-        random_state=args.seed,
-        colunas_excluir=args.drop_cols,
-        sem_atalhos=args.sem_atalhos,
-        metrica_busca=args.metrica,
-        reprocessar=args.reprocessar,
-        rebuscar_hiperparametros=args.rebuscar_hiperparametros,
-        modo_busca=args.busca,
-        n_iter=args.n_iter,
-        n_boot=args.n_boot,
-        limiar_medio=args.limiar_medio,
-        limiar_alto=args.limiar_alto,
-        saida_rel_dir=args.saida,
-        salvar_modelos=args.salvar_modelos,
-        agrupamento=args.agrupamento,
-        max_frac_componente=args.max_frac_componente,
-        frac_teste=args.frac_teste,
-        purgar_treino=args.purgar_treino,
-    )
+        executar_experimentos(
+            experimentos=args.experimentos,
+            n_splits=args.folds,
+            random_state=args.seed,
+            colunas_excluir=args.drop_cols,
+            sem_atalhos=args.sem_atalhos,
+            metrica_busca=args.metrica,
+            reprocessar=args.reprocessar,
+            rebuscar_hiperparametros=args.rebuscar_hiperparametros,
+            modo_busca=args.busca,
+            n_iter=args.n_iter,
+            n_boot=args.n_boot,
+            limiar_medio=args.limiar_medio,
+            limiar_alto=args.limiar_alto,
+            saida_rel_dir=args.saida,
+            salvar_modelos=args.salvar_modelos,
+            agrupamento=args.agrupamento,
+            max_frac_componente=args.max_frac_componente,
+            frac_teste=args.frac_teste,
+            purgar_treino=args.purgar_treino,
+        )
+    finally:
+        print(f"\n[Tempo de execução total] {time.perf_counter() - tempo_inicio_total:.2f}s")

@@ -1,0 +1,74 @@
+\providecommand{\abntreprintinfo}[1]{%
+ \citeonline{#1}}
+\setlength{\labelsep}{0pt}\begin{thebibliography}{}
+\providecommand{\abntrefinfo}[3]{}
+\providecommand{\abntbstabout}[1]{}
+\abntbstabout{v-1.9.7 }
+
+\bibitem[Breiman 2001]{breiman2001random}
+\abntrefinfo{Breiman}{BREIMAN}{2001}
+{BREIMAN, L. Random forests.
+\emph{Machine Learning}, v.~45, p. 5--32, 2001.}
+
+\bibitem[Canny 1986]{canny1986edge}
+\abntrefinfo{Canny}{CANNY}{1986}
+{CANNY, J. A computational approach to edge detection.
+\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, PAMI-8, n.~6, p. 679--698, 1986.}
+
+\bibitem[Chen et al. 2008]{chen2008integrity}
+\abntrefinfo{Chen et al.}{CHEN et al.}{2008}
+{CHEN, M. et al. Determining image origin and integrity using sensor noise.
+\emph{IEEE Transactions on Information Forensics and Security}, v.~3, n.~1, p. 74--90, 2008.}
+
+\bibitem[Dong, Wang e Tan 2013]{Dong2013}
+\abntrefinfo{Dong, Wang e Tan}{DONG; WANG; TAN}{2013}
+{DONG, J.; WANG, W.; TAN, T. {CASIA} image tampering detection evaluation database. In:  \emph{2013 {IEEE} China Summit and International Conference on Signal and Information Processing}. {IEEE}, 2013. Dispon{\'\i}vel em: $<$https://doi.org/10.1109/chinasip.2013.6625374$>$.}
+
+\bibitem[Donoho e Johnstone 1994]{donoho1994ideal}
+\abntrefinfo{Donoho e Johnstone}{DONOHO; JOHNSTONE}{1994}
+{DONOHO, D.~L.; JOHNSTONE, I.~M. Ideal spatial adaptation by wavelet shrinkage.
+\emph{Biometrika}, v.~81, p. 425--455, 1994.}
+
+\bibitem[Gallagher 2005]{gallagher2005interpolation}
+\abntrefinfo{Gallagher}{GALLAGHER}{2005}
+{GALLAGHER, A.~C. Detection of linear and cubic interpolation in {JPEG} compressed images. In:  \emph{Second Canadian Conference on Computer and Robot Vision (CRV 2005)}. Victoria, BC, Canada: IEEE Computer Society, 2005. p. 65--72.}
+
+\bibitem[Hsu e Chang 2006]{hsu06crfcheck}
+\abntrefinfo{Hsu e Chang}{HSU; CHANG}{2006}
+{HSU, Y.-F.; CHANG, S.-F. Detecting image splicing using geometry invariants and camera characteristics consistency. In:  \emph{International Conference on Multimedia and Expo}. [S.l.: s.n.], 2006.}
+
+\bibitem[Iuliani et al. 2017]{iuliani2017principal}
+\abntrefinfo{Iuliani et al.}{IULIANI et al.}{2017}
+{IULIANI, M. et al. Reliability assessment of principal point estimates for forensic applications.
+\emph{Journal of Visual Communication and Image Representation}, v.~42, p. 65--77, 2017.}
+
+\bibitem[Luk{\'a}{\v{s}}, Fridrich e Goljan 2006]{lukas2006prnu}
+\abntrefinfo{Luk{\'a}{\v{s}}, Fridrich e Goljan}{LUK{\'A}{\v{S}}; FRIDRICH; GOLJAN}{2006}
+{LUK{\'A}{\v{S}}, J.; FRIDRICH, J.; GOLJAN, M. Digital camera identification from sensor pattern noise.
+\emph{IEEE Transactions on Information Forensics and Security}, v.~1, n.~2, p. 205--214, 2006.}
+
+\bibitem[Mahdian e Saic 2009]{mahdian2009noise}
+\abntrefinfo{Mahdian e Saic}{MAHDIAN; SAIC}{2009}
+{MAHDIAN, B.; SAIC, S. Using noise inconsistencies for blind image forensics.
+\emph{Image and Vision Computing}, v.~27, p. 1497--1503, 2009.}
+
+\bibitem[Matas, Galambos e Kittler 2000]{matas2000hough}
+\abntrefinfo{Matas, Galambos e Kittler}{MATAS; GALAMBOS; KITTLER}{2000}
+{MATAS, J.; GALAMBOS, C.; KITTLER, J. Robust detection of lines using the progressive probabilistic {Hough} transform.
+\emph{Computer Vision and Image Understanding}, v.~78, n.~1, p. 119--137, 2000.}
+
+\bibitem[Piva 2013]{piva2013overview}
+\abntrefinfo{Piva}{PIVA}{2013}
+{PIVA, A. An overview on image forensics.
+\emph{ISRN Signal Processing}, v.~2013, p. 1--22, 2013.}
+
+\bibitem[Popescu e Farid 2005]{popescu2005resampling}
+\abntrefinfo{Popescu e Farid}{POPESCU; FARID}{2005}
+{POPESCU, A.~C.; FARID, H. Exposing digital forgeries by detecting traces of re-sampling.
+\emph{IEEE Transactions on Signal Processing}, v.~53, n.~2, p. 758--767, 2005.}
+
+\bibitem[Tomasi e Manduchi 1998]{tomasi1998bilateral}
+\abntrefinfo{Tomasi e Manduchi}{TOMASI; MANDUCHI}{1998}
+{TOMASI, C.; MANDUCHI, R. Bilateral filtering for gray and color images. In:  \emph{IEEE International Conference on Computer Vision (ICCV)}. [S.l.: s.n.], 1998. p. 839--846.}
+
+\end{thebibliography}

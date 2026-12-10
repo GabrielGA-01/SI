@@ -1,0 +1,176 @@
+modelo,cenario,posicao,feature,importancia
+casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.11481129784974972
+casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,2,z_prnu_corr_anom_max,0.02484351200078249
+casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,3,prnu_rms_max,0.023492856734269943
+casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,4,prnu_rms_std,0.023350277646889364
+casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,5,prnu_rms_p95,0.021987002910749707
+casia_v1__frequencia+geometrica,frequencia+geometrica,1,pico_ream_std,0.050511257395796684
+casia_v1__frequencia+geometrica,frequencia+geometrica,2,pico_ream_max,0.04305199954446217
+casia_v1__frequencia+geometrica,frequencia+geometrica,3,pico_ream_p90,0.04165876516807923
+casia_v1__frequencia+geometrica,frequencia+geometrica,4,pico_ream_p95,0.04059868037185505
+casia_v1__frequencia+geometrica,frequencia+geometrica,5,z_ream_p90,0.03864650484346265
+casia_v1__frequencia+misto,frequencia+bordas e sensores,1,z_prnu_corr_anom_mediana,0.11599474360420116
+casia_v1__frequencia+misto,frequencia+bordas e sensores,2,prnu_rms_std,0.025839525534190735
+casia_v1__frequencia+misto,frequencia+bordas e sensores,3,z_prnu_corr_anom_max,0.025296297253493527
+casia_v1__frequencia+misto,frequencia+bordas e sensores,4,prnu_rms_p95,0.024924350036715965
+casia_v1__frequencia+misto,frequencia+bordas e sensores,5,z_prnu_corr_anom_p90,0.024880048659954735
+casia_v1__frequencia,frequencia,1,pico_ream_std,0.06258614956884365
+casia_v1__frequencia,frequencia,2,pico_ream_max,0.060268941768481
+casia_v1__frequencia,frequencia,3,pico_ream_p90,0.05649170016347571
+casia_v1__frequencia,frequencia,4,pico_ream_mediana,0.05457704615651943
+casia_v1__frequencia,frequencia,5,z_ream_p90,0.0544360045768194
+casia_v1__geometrica+misto,geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.11926927069949018
+casia_v1__geometrica+misto,geometrica+bordas e sensores,2,prnu_rms_p95,0.03524543853373514
+casia_v1__geometrica+misto,geometrica+bordas e sensores,3,z_prnu_corr_anom_max,0.034701728984735544
+casia_v1__geometrica+misto,geometrica+bordas e sensores,4,prnu_rms_max,0.034281990333877785
+casia_v1__geometrica+misto,geometrica+bordas e sensores,5,prnu_rms_mediana,0.033725542438430095
+casia_v1__geometrica,geometrica,1,ang_std,0.12257484210843934
+casia_v1__geometrica,geometrica,2,comp_p90,0.12105229599034073
+casia_v1__geometrica,geometrica,3,comp_media,0.111706693979185
+casia_v1__geometrica,geometrica,4,comp_soma,0.1059239708322973
+casia_v1__geometrica,geometrica,5,razao_votos_vp1_linhas,0.09747973770490544
+casia_v1__misto,bordas e sensores,1,z_prnu_corr_anom_mediana,0.15275251176962093
+casia_v1__misto,bordas e sensores,2,prnu_rms_std,0.04331220395899873
+casia_v1__misto,bordas e sensores,3,prnu_rms_p95,0.04231435902530164
+casia_v1__misto,bordas e sensores,4,prnu_rms_max,0.041998025108083405
+casia_v1__misto,bordas e sensores,5,prnu_rms_p90,0.04019419089844229
+columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,1,n_janelas,0.054655800172587726
+columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,2,pico_ream_max,0.04647739104599933
+columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,3,borda_halo_max,0.04497315615816769
+columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,4,borda_halo_mediana,0.03967157782883704
+columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,5,pico_ream_std,0.03735807787362268
+columbia__frequencia+geometrica,frequencia+geometrica,1,pico_ream_max,0.13219522360498584
+columbia__frequencia+geometrica,frequencia+geometrica,2,pico_ream_std,0.1083686226866627
+columbia__frequencia+geometrica,frequencia+geometrica,3,z_ream_max,0.06869272772221656
+columbia__frequencia+geometrica,frequencia+geometrica,4,pico_ream_p95,0.05458950638959619
+columbia__frequencia+geometrica,frequencia+geometrica,5,z_ream_std,0.05414573256080526
+columbia__frequencia+misto,frequencia+bordas e sensores,1,pico_ream_max,0.05570378307699535
+columbia__frequencia+misto,frequencia+bordas e sensores,2,borda_halo_max,0.05390190283235679
+columbia__frequencia+misto,frequencia+bordas e sensores,3,borda_halo_mediana,0.04816318454278102
+columbia__frequencia+misto,frequencia+bordas e sensores,4,borda_halo_std,0.04565741257158165
+columbia__frequencia+misto,frequencia+bordas e sensores,5,pico_ream_std,0.04424592460721133
+columbia__frequencia,frequencia,1,pico_ream_max,0.16581377024586244
+columbia__frequencia,frequencia,2,pico_ream_std,0.12299330724679598
+columbia__frequencia,frequencia,3,z_ream_max,0.0928628325467599
+columbia__frequencia,frequencia,4,z_ream_std,0.07731962579393033
+columbia__frequencia,frequencia,5,pico_ream_p95,0.07026235554106923
+columbia__geometrica+misto,geometrica+bordas e sensores,1,n_janelas,0.08150877474317463
+columbia__geometrica+misto,geometrica+bordas e sensores,2,borda_halo_max,0.05620419836067375
+columbia__geometrica+misto,geometrica+bordas e sensores,3,borda_halo_mediana,0.054179959739743475
+columbia__geometrica+misto,geometrica+bordas e sensores,4,borda_halo_std,0.04517760283496309
+columbia__geometrica+misto,geometrica+bordas e sensores,5,z_borda_p95,0.040254989965491754
+columbia__geometrica,geometrica,1,comp_soma,0.20346333256316615
+columbia__geometrica,geometrica,2,comp_media,0.1234894965112733
+columbia__geometrica,geometrica,3,comp_p90,0.11936454940481989
+columbia__geometrica,geometrica,4,n_linhas,0.11047293571159543
+columbia__geometrica,geometrica,5,n_segmentos,0.10998997133541374
+columbia__misto,bordas e sensores,1,borda_halo_max,0.06858031429743307
+columbia__misto,bordas e sensores,2,borda_halo_mediana,0.0650393581969145
+columbia__misto,bordas e sensores,3,borda_halo_std,0.06131045389022923
+columbia__misto,bordas e sensores,4,prnu_rms_max,0.05683088733819516
+columbia__misto,bordas e sensores,5,prnu_rms_std,0.053633318767009414
+conjunto_70_30__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.04938658928471355
+conjunto_70_30__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,2,pico_ream_max,0.04733661378291282
+conjunto_70_30__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,3,z_borda_p95,0.036587609672078046
+conjunto_70_30__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,4,borda_halo_mediana,0.03636945973205871
+conjunto_70_30__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,5,z_borda_frac_alto,0.03397193960372473
+conjunto_70_30__frequencia+geometrica,frequencia+geometrica,1,pico_ream_max,0.09322233807462417
+conjunto_70_30__frequencia+geometrica,frequencia+geometrica,2,pico_ream_std,0.07827373231293583
+conjunto_70_30__frequencia+geometrica,frequencia+geometrica,3,z_ream_max,0.05474190881361456
+conjunto_70_30__frequencia+geometrica,frequencia+geometrica,4,pico_ream_p95,0.052725891482549005
+conjunto_70_30__frequencia+geometrica,frequencia+geometrica,5,z_ream_std,0.04762812901541357
+conjunto_70_30__frequencia+misto,frequencia+bordas e sensores,1,z_prnu_corr_anom_mediana,0.053504458171223436
+conjunto_70_30__frequencia+misto,frequencia+bordas e sensores,2,pico_ream_max,0.0475307248239818
+conjunto_70_30__frequencia+misto,frequencia+bordas e sensores,3,pico_ream_std,0.04145761975087759
+conjunto_70_30__frequencia+misto,frequencia+bordas e sensores,4,z_borda_p95,0.04039975588045293
+conjunto_70_30__frequencia+misto,frequencia+bordas e sensores,5,borda_halo_mediana,0.03602115711000163
+conjunto_70_30__frequencia,frequencia,1,pico_ream_max,0.12592904569329416
+conjunto_70_30__frequencia,frequencia,2,pico_ream_std,0.08710372318582597
+conjunto_70_30__frequencia,frequencia,3,z_ream_max,0.07406012342575048
+conjunto_70_30__frequencia,frequencia,4,pico_ream_mediana,0.06510599003636501
+conjunto_70_30__frequencia,frequencia,5,z_ream_std,0.06336381869125793
+conjunto_70_30__geometrica+misto,geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.059617350185896326
+conjunto_70_30__geometrica+misto,geometrica+bordas e sensores,2,prnu_rms_mediana,0.046669234552283945
+conjunto_70_30__geometrica+misto,geometrica+bordas e sensores,3,z_borda_p95,0.04473581138467713
+conjunto_70_30__geometrica+misto,geometrica+bordas e sensores,4,prnu_rms_max,0.04114247116296247
+conjunto_70_30__geometrica+misto,geometrica+bordas e sensores,5,z_borda_frac_alto,0.039474861227423844
+conjunto_70_30__geometrica,geometrica,1,comp_soma,0.14605644495128434
+conjunto_70_30__geometrica,geometrica,2,comp_media,0.12976917889331369
+conjunto_70_30__geometrica,geometrica,3,comp_p90,0.12370172778892369
+conjunto_70_30__geometrica,geometrica,4,ang_std,0.11645547103427539
+conjunto_70_30__geometrica,geometrica,5,n_linhas,0.09398987110716898
+conjunto_70_30__misto,bordas e sensores,1,z_prnu_corr_anom_mediana,0.0685026049924281
+conjunto_70_30__misto,bordas e sensores,2,prnu_rms_mediana,0.05300103697634615
+conjunto_70_30__misto,bordas e sensores,3,z_borda_p95,0.04862106208067699
+conjunto_70_30__misto,bordas e sensores,4,prnu_rms_std,0.046323720577206684
+conjunto_70_30__misto,bordas e sensores,5,borda_halo_mediana,0.046206920268582995
+holdout_70_30__casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.09278643137110193
+holdout_70_30__casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,2,z_prnu_corr_anom_max,0.022291770210657234
+holdout_70_30__casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,3,prnu_rms_p95,0.02148854701147598
+holdout_70_30__casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,4,prnu_rms_std,0.020831602633580085
+holdout_70_30__casia_v1__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,5,prnu_rms_mediana,0.020574964373728827
+holdout_70_30__casia_v1__frequencia+geometrica,frequencia+geometrica,1,pico_ream_max,0.043720381833221154
+holdout_70_30__casia_v1__frequencia+geometrica,frequencia+geometrica,2,pico_ream_std,0.04293597348916332
+holdout_70_30__casia_v1__frequencia+geometrica,frequencia+geometrica,3,pico_ream_p90,0.04125671387257829
+holdout_70_30__casia_v1__frequencia+geometrica,frequencia+geometrica,4,z_ream_p90,0.04067092788683078
+holdout_70_30__casia_v1__frequencia+geometrica,frequencia+geometrica,5,pico_ream_p95,0.0388477170497893
+holdout_70_30__casia_v1__frequencia+misto,frequencia+bordas e sensores,1,z_prnu_corr_anom_mediana,0.11407307473944425
+holdout_70_30__casia_v1__frequencia+misto,frequencia+bordas e sensores,2,z_prnu_corr_anom_max,0.02658532039159136
+holdout_70_30__casia_v1__frequencia+misto,frequencia+bordas e sensores,3,z_prnu_corr_anom_p90,0.025621475851295122
+holdout_70_30__casia_v1__frequencia+misto,frequencia+bordas e sensores,4,prnu_rms_mediana,0.025618190264232607
+holdout_70_30__casia_v1__frequencia+misto,frequencia+bordas e sensores,5,textura_var_mediana,0.024694799460910147
+holdout_70_30__casia_v1__frequencia,frequencia,1,pico_ream_max,0.06297944651755008
+holdout_70_30__casia_v1__frequencia,frequencia,2,z_ream_p90,0.05715898964390823
+holdout_70_30__casia_v1__frequencia,frequencia,3,pico_ream_std,0.0564978039273445
+holdout_70_30__casia_v1__frequencia,frequencia,4,z_ruido_std,0.054070929686292436
+holdout_70_30__casia_v1__frequencia,frequencia,5,z_ream_std,0.053823604843250814
+holdout_70_30__casia_v1__geometrica+misto,geometrica+bordas e sensores,1,z_prnu_corr_anom_mediana,0.1183918575216822
+holdout_70_30__casia_v1__geometrica+misto,geometrica+bordas e sensores,2,prnu_rms_mediana,0.03276590694931827
+holdout_70_30__casia_v1__geometrica+misto,geometrica+bordas e sensores,3,prnu_rms_std,0.0326295938263067
+holdout_70_30__casia_v1__geometrica+misto,geometrica+bordas e sensores,4,z_prnu_corr_anom_max,0.0322392931821375
+holdout_70_30__casia_v1__geometrica+misto,geometrica+bordas e sensores,5,textura_var_mediana,0.03168044950893151
+holdout_70_30__casia_v1__geometrica,geometrica,1,comp_p90,0.12252346628834247
+holdout_70_30__casia_v1__geometrica,geometrica,2,ang_std,0.12084857362164995
+holdout_70_30__casia_v1__geometrica,geometrica,3,comp_media,0.11954680136306314
+holdout_70_30__casia_v1__geometrica,geometrica,4,comp_soma,0.10767626512446736
+holdout_70_30__casia_v1__geometrica,geometrica,5,razao_votos_vp1_linhas,0.10079027326703834
+holdout_70_30__casia_v1__misto,bordas e sensores,1,z_prnu_corr_anom_mediana,0.14662424073061503
+holdout_70_30__casia_v1__misto,bordas e sensores,2,prnu_rms_std,0.04139279789379248
+holdout_70_30__casia_v1__misto,bordas e sensores,3,prnu_rms_max,0.041294125822068435
+holdout_70_30__casia_v1__misto,bordas e sensores,4,z_prnu_corr_anom_p90,0.039704644836114314
+holdout_70_30__casia_v1__misto,bordas e sensores,5,prnu_rms_p95,0.03952031684879651
+holdout_70_30__columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,1,z_borda_p95,0.04852202494090693
+holdout_70_30__columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,2,pico_ream_max,0.04834618518433529
+holdout_70_30__columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,3,z_borda_std,0.04391441195137325
+holdout_70_30__columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,4,pico_ream_std,0.04091831663309002
+holdout_70_30__columbia__frequencia+geometrica+misto,frequencia+geometrica+bordas e sensores,5,borda_halo_mediana,0.03994270890562613
+holdout_70_30__columbia__frequencia+geometrica,frequencia+geometrica,1,pico_ream_max,0.11411842529219564
+holdout_70_30__columbia__frequencia+geometrica,frequencia+geometrica,2,pico_ream_std,0.09134283006448424
+holdout_70_30__columbia__frequencia+geometrica,frequencia+geometrica,3,z_ream_max,0.06166584312303275
+holdout_70_30__columbia__frequencia+geometrica,frequencia+geometrica,4,pico_ream_p95,0.05557733247882881
+holdout_70_30__columbia__frequencia+geometrica,frequencia+geometrica,5,comp_soma,0.05353158123649153
+holdout_70_30__columbia__frequencia+misto,frequencia+bordas e sensores,1,pico_ream_max,0.062481009811327606
+holdout_70_30__columbia__frequencia+misto,frequencia+bordas e sensores,2,z_borda_p95,0.05375676819321729
+holdout_70_30__columbia__frequencia+misto,frequencia+bordas e sensores,3,pico_ream_std,0.04916390832534266
+holdout_70_30__columbia__frequencia+misto,frequencia+bordas e sensores,4,z_borda_frac_alto,0.042943435235045735
+holdout_70_30__columbia__frequencia+misto,frequencia+bordas e sensores,5,borda_halo_mediana,0.041554776861986796
+holdout_70_30__columbia__frequencia,frequencia,1,pico_ream_max,0.15675856271427144
+holdout_70_30__columbia__frequencia,frequencia,2,pico_ream_std,0.11757980342156955
+holdout_70_30__columbia__frequencia,frequencia,3,z_ream_max,0.09013399764045994
+holdout_70_30__columbia__frequencia,frequencia,4,pico_ream_p90,0.07368572815916638
+holdout_70_30__columbia__frequencia,frequencia,5,pico_ream_mediana,0.07132818785950008
+holdout_70_30__columbia__geometrica+misto,geometrica+bordas e sensores,1,z_borda_p95,0.061212434922063005
+holdout_70_30__columbia__geometrica+misto,geometrica+bordas e sensores,2,z_borda_frac_alto,0.055642366655131406
+holdout_70_30__columbia__geometrica+misto,geometrica+bordas e sensores,3,borda_halo_mediana,0.04930836816414153
+holdout_70_30__columbia__geometrica+misto,geometrica+bordas e sensores,4,z_borda_std,0.04839969450821989
+holdout_70_30__columbia__geometrica+misto,geometrica+bordas e sensores,5,n_janelas,0.04650444282972565
+holdout_70_30__columbia__geometrica,geometrica,1,comp_soma,0.18893652580917603
+holdout_70_30__columbia__geometrica,geometrica,2,comp_media,0.13057979006376874
+holdout_70_30__columbia__geometrica,geometrica,3,n_linhas,0.12724073621902338
+holdout_70_30__columbia__geometrica,geometrica,4,comp_p90,0.12333109258361133
+holdout_70_30__columbia__geometrica,geometrica,5,n_segmentos,0.11646166011991965
+holdout_70_30__columbia__misto,bordas e sensores,1,z_borda_frac_alto,0.05864515660089613
+holdout_70_30__columbia__misto,bordas e sensores,2,z_borda_p95,0.056792992265167055
+holdout_70_30__columbia__misto,bordas e sensores,3,borda_halo_mediana,0.0558966600673566
+holdout_70_30__columbia__misto,bordas e sensores,4,borda_halo_max,0.05360519578819108
+holdout_70_30__columbia__misto,bordas e sensores,5,n_janelas,0.051976226534491875

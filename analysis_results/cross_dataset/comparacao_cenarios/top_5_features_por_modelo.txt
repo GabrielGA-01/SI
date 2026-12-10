@@ -1,0 +1,5 @@
+frequencia+geometrica+bordas e sensores - z_prnu_corr_anom_mediana, 0.114811; z_prnu_corr_anom_max, 0.024844; prnu_rms_max, 0.023493; prnu_rms_std, 0.023350; prnu_rms_p95, 0.021987 [modelo: casia_v1]
+frequencia+geometrica+bordas e sensores - n_janelas, 0.054656; pico_ream_max, 0.046477; borda_halo_max, 0.044973; borda_halo_mediana, 0.039672; pico_ream_std, 0.037358 [modelo: columbia]
+frequencia+geometrica+bordas e sensores - z_prnu_corr_anom_mediana, 0.049387; pico_ream_max, 0.047337; z_borda_p95, 0.036588; borda_halo_mediana, 0.036369; z_borda_frac_alto, 0.033972 [modelo: conjunto_70_30]
+frequencia+geometrica+bordas e sensores - z_prnu_corr_anom_mediana, 0.092786; z_prnu_corr_anom_max, 0.022292; prnu_rms_p95, 0.021489; prnu_rms_std, 0.020832; prnu_rms_mediana, 0.020575 [modelo: holdout_70_30__casia_v1]
+frequencia+geometrica+bordas e sensores - z_borda_p95, 0.048522; pico_ream_max, 0.048346; z_borda_std, 0.043914; pico_ream_std, 0.040918; borda_halo_mediana, 0.039943 [modelo: holdout_70_30__columbia]

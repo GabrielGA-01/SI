@@ -1,18 +1,18 @@
 {
   "best_params": {
     "rf__n_estimators": 500,
-    "rf__max_depth": 8,
+    "rf__max_depth": 10,
     "rf__min_samples_leaf": 2,
     "rf__min_samples_split": 2,
     "rf__max_features": "sqrt",
-    "rf__class_weight": "balanced"
+    "rf__class_weight": "balanced_subsample"
   },
   "meta": {
     "dataset_treino": "columbia",
     "cenario": "misto",
-    "n_features": 34,
+    "n_features": 33,
     "metrica_busca": "f1",
-    "score_cv": 0.8305620504133613,
+    "score_cv": 0.8887084155751284,
     "n_folds": 5,
     "random_state": 42,
     "modo_busca": "grid"

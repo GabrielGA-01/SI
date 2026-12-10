@@ -37,6 +37,57 @@ def test_constituintes():
     assert set(ac.constituintes_simples("a+b+c")) == {"a", "b", "c", "a+b", "a+c", "b+c"}
 
 
+def test_rotulos_exibidos_substituem_misto_sem_alterar_identificadores():
+    assert ac._rotulo_cenario("misto") == "bordas e sensores"
+    assert ac._rotulo_cenario("frequencia+misto") == "frequencia+bordas e sensores"
+    assert ac._rotulo_cenario("frequencia") == "frequencia"
+
+
+def test_titulos_dos_mapas_identificam_origem_splice_e_metricas():
+    assert ac._titulo_mapa_amostra("casia", "4cam_auth", "frequencia") == (
+        "CASIA v1 - Sem splicing - Frequência"
+    )
+    assert ac._titulo_mapa_amostra("columbia", "4cam_splc", "geometrica") == (
+        "Columbia - Com splicing - Geométrica"
+    )
+    assert ac._titulo_mapa_amostra("columbia", "4cam_auth", "bordas_e_sensores") == (
+        "Columbia - Sem splicing - Bordas e sensores"
+    )
+
+    mapa = np.zeros((20, 300, 3), dtype=np.uint8)
+    anotado = ac._adicionar_cabecalho_mapa(
+        mapa,
+        "Columbia - Com splicing - Bordas e sensores",
+        ("Imagem original", "Borda de halo", "PRNU RMS"),
+    )
+    assert anotado.shape == (84, 300, 3)
+    assert np.array_equal(anotado[64:], mapa)
+    assert np.any(anotado[:64] != 255)
+
+
+def test_origem_feature_tex_classifica_analises_e_contexto():
+    assert ac._origem_feature_tex("pico_ream_max") == r"Frequ\^encia"
+    assert ac._origem_feature_tex("n_segmentos") == r"Geom\'etrica"
+    assert ac._origem_feature_tex("n_janelas") == "Bordas e sensores (contexto)"
+
+
+def test_ajustar_dimensoes_preserva_proporcao_e_preenche_canvas():
+    imagem = np.zeros((100, 200, 3), dtype=np.uint8)
+    painel = ac._ajustar_dimensoes_painel(imagem, largura_alvo=100, altura_alvo=100)
+
+    assert painel.shape == (100, 100, 3)
+    assert np.all(painel[:25] == 255)
+    assert np.all(painel[25:75] == 0)
+    assert np.all(painel[75:] == 255)
+
+
+def test_acuracia_com_limiar_padrao_e_rotulo_do_conjunto():
+    assert ac._acuracia(np.array([0, 1, 1]), np.array([0.4, 0.6, 0.3])) == pytest.approx(2 / 3)
+    assert ac._rotulo_combinacao(
+        ("conjunto_70_30", "conjunto(columbia+casia_v1)", "conjunto")
+    ) == "conjunto_70_30 | conjunto | conjunto"
+
+
 def test_bootstrap_detecta_diferenca_real_e_nao_inventa():
     y, g, P = _dados()
     a, p_hold, c = ac.analisar_combinacao(("t", "A", "B"), {"y": y, "grupos": g, "P": P}, "roc_auc", 300, 0)
@@ -81,8 +132,36 @@ def test_friedman_sem_diferenca():
     assert ac.analise_entre_combinacoes(tab)["friedman"][1] > 0.05
 
 
-def test_ponta_a_ponta_com_predicoes_e_modo_resumo(tmp_path):
+def test_ponta_a_ponta_com_predicoes_e_modo_resumo(tmp_path, monkeypatch):
     saida = tmp_path / "saida"; (saida / "predicoes").mkdir(parents=True)
+    arquivo_tex = tmp_path / "article" / "top_5_features_por_modelo.tex"
+    monkeypatch.setattr(ac, "ARQUIVO_TABELA_FEATURES_TEX", arquivo_tex)
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import Pipeline
+
+    rng_modelo = np.random.default_rng(42)
+    nomes_features = [
+        "prnu_rms_max", "pico_ream_max", "borda_halo_max", "n_segmentos",
+        "z_borda_p95", "z_prnu_corr_anom_mediana",
+    ]
+    X_modelo = pd.DataFrame(rng_modelo.normal(size=(40, 6)), columns=nomes_features)
+    y_modelo = (X_modelo[nomes_features[0]] + X_modelo[nomes_features[1]] > 0).astype(int)
+    modelo = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("rf", RandomForestClassifier(n_estimators=10, random_state=42)),
+    ]).fit(X_modelo, y_modelo)
+    import joblib
+    modelos = saida / "modelos"; modelos.mkdir()
+    joblib.dump(
+        {"modelo": modelo, "colunas": list(X_modelo.columns), "limiar_cv": 0.5},
+        modelos / "holdout_70_30__d0__misto.joblib",
+    )
+    joblib.dump(
+        {"modelo": modelo, "colunas": list(X_modelo.columns), "limiar_cv": 0.5},
+        modelos / "conjunto_70_30__frequencia+geometrica+misto.joblib",
+    )
+
     for k, seed in enumerate((0, 1, 2)):
         y, g, P = _dados(seed=seed)
         for cen in P.columns:
@@ -92,18 +171,40 @@ def test_ponta_a_ponta_com_predicoes_e_modo_resumo(tmp_path):
                          ).to_csv(saida / "predicoes" / f"h__d{k}__{cen}.csv", index=False)
     r = ac.analisar(saida, n_boot=50)
     assert r["modo"] == "predicoes" and r["tabela"].shape == (3, 4)
+    assert "misto" in r["tabela"].columns
     d = saida / "comparacao_cenarios"
     assert (d / "relatorio_roc_auc.md").is_file()
     assert (d / "tabela_roc_auc.csv").is_file()
+    assert (d / "mapa_acuracia.png").is_file()
     assert "Friedman" in (d / "relatorio_roc_auc.md").read_text(encoding="utf-8")
+    top_features = pd.read_csv(d / "top_5_features_por_modelo.csv")
+    top_features_txt = (d / "top_5_features_por_modelo.txt").read_text(encoding="utf-8").splitlines()
+    assert len(top_features) == 10
+    assert top_features.groupby("modelo").size().eq(5).all()
+    assert "bordas e sensores" in top_features["cenario"].tolist()
+    assert len(top_features_txt) == 1
+    assert top_features_txt[0].startswith("frequencia+geometrica+bordas e sensores - ")
+    assert top_features_txt[0].count(";") == 4
+    assert "[modelo: conjunto_70_30]" in top_features_txt[0]
+    tabela_tex = arquivo_tex.read_text(encoding="utf-8")
+    assert "Gerado automaticamente por codes/analisar_cenarios.py" in tabela_tex
+    assert r"\begin{table}[htbp]" in tabela_tex
+    assert r"\multicolumn{4}{@{}l}{\textbf{\texttt{conjunto\_70\_30}}}" in tabela_tex
+    assert r"\caption{Cinco vari\'aveis mais importantes" in tabela_tex
+    tabela_saida = pd.read_csv(d / "tabela_roc_auc.csv")
+    assert "bordas e sensores" in tabela_saida.columns
+    assert "misto" not in tabela_saida.columns
+    assert "Cinco features mais importantes por modelo" in (d / "relatorio_roc_auc.md").read_text(encoding="utf-8")
 
     # modo reduzido (sem predicoes)
     import shutil; shutil.rmtree(saida / "predicoes")
-    linhas = [{"dataset_treino": f"d{k}", "dataset_teste": f"d{k}", "cenario": c, "roc_auc": .5 + .1 * i + .01 * k}
+    linhas = [{"dataset_treino": f"d{k}", "dataset_teste": f"d{k}", "cenario": c,
+               "roc_auc": .5 + .1 * i + .01 * k, "acuracia": .5 + .1 * i + .01 * k}
               for k in range(3) for i, c in enumerate(("a", "b", "c"))]
     pd.DataFrame(linhas).to_csv(saida / "resumo_cruzado.csv", index=False)
     r2 = ac.analisar(saida, n_boot=10, dir_destino=tmp_path / "d2")
     assert r2["modo"] == "resumo" and (tmp_path / "d2" / "relatorio_roc_auc.md").is_file()
+    assert (tmp_path / "d2" / "mapa_acuracia.png").is_file()
 
 
 def test_diretorio_padrao_cli_e_ancorado_na_raiz_do_projeto():

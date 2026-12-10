@@ -16,6 +16,12 @@ Análises
   3. Entre combinações: teste de Friedman (blocos = combinações) com postos médios, Wilcoxon pareado com Holm
      e contagem de vitórias. Poucos blocos => baixo poder; o relatório mostra os limites.
 
+Além do gráfico da métrica escolhida, gera sempre `mapa_acuracia.png` para comparar os cenários.
+Quando há modelos em `modelos/`, grava as cinco features de cada modelo em CSV e, no TXT, somente
+para o cenário com frequência, geometria e bordas/sensores combinados. Também atualiza a tabela
+LaTeX importada por `article/default/article.tex`.
+Também gera mapas de frequência, geometria e bordas/sensores para quatro imagens de exemplo em `imagens/`.
+
 Uso:  python analise_cenarios.py [--dir analysis_results/cross_dataset] [--n-boot 2000] [--metrica roc_auc]
 """
 from __future__ import annotations
@@ -23,7 +29,9 @@ from __future__ import annotations
 import argparse
 from itertools import combinations
 from pathlib import Path
+import time
 
+import joblib
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -31,6 +39,25 @@ from scipy.stats import rankdata
 from sklearn.metrics import average_precision_score
 
 CENARIOS_BASE = ("frequencia", "geometrica", "misto")
+CENARIO_TODAS_FEATURES = "+".join(CENARIOS_BASE)
+ARQUIVO_TABELA_FEATURES_TEX = (
+    Path(__file__).resolve().parent.parent / "article" / "default" / "top_5_features_por_modelo.tex"
+)
+IMAGENS_AMOSTRA = (
+    ("casia_v1", "casia", "Au_nat_0075.jpg", "4cam_auth", Path("data/Casia_V1/Au/Au_nat_0075.jpg")),
+    (
+        "casia_v1", "casia", "Sp_S_NNN_T_txt0007_txt0007_0007.jpg", "4cam_splc",
+        Path("data/Casia_V1/Sp/Sp_S_NNN_T_txt0007_txt0007_0007.jpg"),
+    ),
+    (
+        "columbia", "columbia", "canonxt_08_sub_01_edgemask_3.jpg", "4cam_auth",
+        Path("data/columbia/4cam_auth/edgemask/canonxt_08_sub_01_edgemask_3.jpg"),
+    ),
+    (
+        "columbia", "columbia", "nikond70_canonxt_sub_04_edgemask.jpg", "4cam_splc",
+        Path("data/columbia/4cam_splc/edgemask/nikond70_canonxt_sub_04_edgemask.jpg"),
+    ),
+)
 
 
 # ----------------------------------------------------------------------------
@@ -52,7 +79,13 @@ def _auc_pr(y: np.ndarray, p: np.ndarray) -> float:
     return float(average_precision_score(y, p))
 
 
-METRICAS = {"roc_auc": auc_roc_rapido, "pr_auc": _auc_pr}
+def _acuracia(y: np.ndarray, p: np.ndarray) -> float:
+    if len(y) == 0:
+        return float("nan")
+    return float(np.mean(y == (p >= 0.5)))
+
+
+METRICAS = {"acuracia": _acuracia, "roc_auc": auc_roc_rapido, "pr_auc": _auc_pr}
 
 
 def holm(pvalores: np.ndarray) -> np.ndarray:
@@ -70,6 +103,100 @@ def holm(pvalores: np.ndarray) -> np.ndarray:
 
 def componentes(cenario: str) -> tuple[str, ...]:
     return tuple(cenario.split("+"))
+
+
+def _rotulo_cenario(cenario):
+    if not isinstance(cenario, str):
+        return cenario
+    partes = componentes(cenario)
+    if not all(parte in CENARIOS_BASE for parte in partes):
+        return cenario
+    return "+".join("bordas e sensores" if parte == "misto" else parte for parte in partes)
+
+
+def _rotular_cenarios(df: pd.DataFrame) -> pd.DataFrame:
+    resultado = df.copy()
+    for coluna in ("cenario", "cenario_a", "cenario_b", "composto", "componente"):
+        if coluna in resultado.columns:
+            resultado[coluna] = resultado[coluna].map(_rotulo_cenario)
+    resultado = resultado.rename(columns={
+        coluna: _rotulo_cenario(coluna)
+        for coluna in resultado.columns
+        if isinstance(coluna, str) and _rotulo_cenario(coluna) != coluna
+    })
+    return resultado
+
+
+def _formatar_top_features_txt(top_features: pd.DataFrame) -> str:
+    top_completo = top_features[top_features["cenario"] == CENARIO_TODAS_FEATURES]
+    exibicao = _rotular_cenarios(top_completo)
+    linhas = []
+    for (modelo, cenario), grupo in exibicao.groupby(["modelo", "cenario"], sort=False):
+        features = "; ".join(
+            f"{linha.feature}, {linha.importancia:.6f}" for linha in grupo.itertuples(index=False)
+        )
+        treino = modelo.rpartition("__")[0] or modelo
+        linhas.append(f"{cenario} - {features} [modelo: {treino}]")
+    return "\n".join(linhas) + ("\n" if linhas else "")
+
+
+def _origem_feature_tex(feature: str) -> str:
+    if feature in {"n_janelas", "frac_bloco_valido", "tem_ref_prnu", "textura_var_mediana"}:
+        return "Bordas e sensores (contexto)"
+    if feature.startswith(("ruido_mad_", "z_ruido_", "pico_ream_", "z_ream_")):
+        return r"Frequ\^encia"
+    if feature == "n_segmentos" or feature.startswith(
+        ("comp_", "ang_std", "n_linhas", "vp1_", "vp2_", "razao_votos_")
+    ):
+        return r"Geom\'etrica"
+    if feature.startswith(
+        ("borda_halo_", "z_borda_", "prnu_rms_", "z_prnu_rms_", "z_prnu_corr_anom_")
+    ):
+        return "Bordas e sensores"
+    raise ValueError(f"Origem de análise desconhecida para a feature {feature!r}")
+
+
+def _escapar_identificador_tex(valor: str) -> str:
+    return valor.replace("_", r"\_")
+
+
+def _formatar_top_features_tex(top_features: pd.DataFrame) -> str:
+    top_completo = top_features[top_features["cenario"] == CENARIO_TODAS_FEATURES]
+    linhas = [
+        "% Gerado automaticamente por codes/analisar_cenarios.py; nao editar manualmente.",
+        r"\begin{table}[htbp]",
+        r"  \centering",
+        r"  \small",
+        r"  \begin{tabular}{@{}c l r l@{}}",
+        r"    \toprule",
+        r"    Posi\c{c}\~ao & Vari\'avel & Import\^ancia & An\'alise de origem \\",
+        r"    \midrule",
+    ]
+    modelos = top_completo["modelo"].drop_duplicates().tolist()
+    for indice, modelo in enumerate(modelos):
+        if indice:
+            linhas.append(r"    \midrule")
+        treino = modelo.rpartition("__")[0] or modelo
+        linhas.append(
+            rf"    \multicolumn{{4}}{{@{{}}l}}{{\textbf{{\texttt{{{_escapar_identificador_tex(treino)}}}}}}} \\"
+        )
+        grupo = top_completo[top_completo["modelo"] == modelo].sort_values("posicao")
+        for linha in grupo.itertuples(index=False):
+            feature = _escapar_identificador_tex(str(linha.feature))
+            importancia = f"{float(linha.importancia):.6f}".replace(".", ",")
+            origem = _origem_feature_tex(str(linha.feature))
+            linhas.append(
+                f"    {int(linha.posicao)} & \\texttt{{{feature}}} & {importancia} & {origem} \\\\"
+            )
+    linhas.extend((
+        r"    \bottomrule",
+        r"  \end{tabular}",
+        r"  \caption{Cinco vari\'aveis mais importantes do modelo com frequ\^encia + geometria + bordas e sensores, por configura\c{c}\~ao de conjunto de dados.}",
+        r"  \label{tab:importancias}",
+        r"\end{table}",
+        "",
+    ))
+    return "\n".join(linhas)
 
 
 def constituintes_simples(cenario: str) -> list[str]:
@@ -121,6 +248,319 @@ def carregar_resumos(dir_saida: Path, metrica: str) -> pd.DataFrame:
     if not partes:
         raise FileNotFoundError(f"Nenhum resumo_*.csv em {dir_saida}")
     return pd.concat(partes, ignore_index=True).rename(columns={metrica: "valor"})
+
+
+def _tabela_predicoes(dados: dict, metrica: str) -> pd.DataFrame:
+    linhas = []
+    for (experimento, treino, teste), d in dados.items():
+        for cenario in d["P"].columns:
+            linhas.append({
+                "experimento": experimento,
+                "dataset_treino": treino,
+                "dataset_teste": teste,
+                "cenario": cenario,
+                "valor": METRICAS[metrica](d["y"], d["P"][cenario].to_numpy()),
+            })
+    return pd.DataFrame(linhas).pivot_table(
+        index=["experimento", "dataset_treino", "dataset_teste"],
+        columns="cenario",
+        values="valor",
+        aggfunc="first",
+    )
+
+
+def principais_features_modelos(dir_modelos: Path) -> pd.DataFrame:
+    """Extrai as cinco maiores importâncias do Random Forest de cada modelo salvo."""
+    colunas_saida = ["modelo", "cenario", "posicao", "feature", "importancia"]
+    arquivos = sorted(Path(dir_modelos).glob("*.joblib"))
+    linhas = []
+    for arquivo in arquivos:
+        pacote = joblib.load(arquivo)
+        if not isinstance(pacote, dict) or not {"modelo", "colunas"} <= set(pacote):
+            raise ValueError(f"Formato inválido no modelo salvo: {arquivo}")
+
+        modelo = pacote["modelo"]
+        etapas = getattr(modelo, "named_steps", None)
+        if etapas is None or "rf" not in etapas:
+            raise ValueError(f"Etapa 'rf' ausente no modelo salvo: {arquivo}")
+        floresta = etapas["rf"]
+        if not hasattr(floresta, "feature_importances_"):
+            raise ValueError(f"Importâncias de features ausentes no modelo salvo: {arquivo}")
+
+        features = list(pacote["colunas"])
+        importancias = np.asarray(floresta.feature_importances_, dtype=float)
+        if len(features) != len(importancias):
+            imputador = etapas.get("imputer")
+            if imputador is None or not hasattr(imputador, "get_feature_names_out"):
+                raise ValueError(f"Features e importâncias desalinhadas no modelo salvo: {arquivo}")
+            features = list(imputador.get_feature_names_out(input_features=features))
+        if len(features) != len(importancias):
+            raise ValueError(f"Features e importâncias desalinhadas no modelo salvo: {arquivo}")
+        if not np.isfinite(importancias).all():
+            raise ValueError(f"Importâncias não finitas no modelo salvo: {arquivo}")
+
+        ordem = np.argsort(-importancias, kind="stable")[:5]
+        cenario = arquivo.stem.rsplit("__", 1)[-1]
+        linhas.extend({
+            "modelo": arquivo.stem,
+            "cenario": cenario,
+            "posicao": posicao,
+            "feature": str(features[indice]),
+            "importancia": float(importancias[indice]),
+        } for posicao, indice in enumerate(ordem, start=1))
+    return pd.DataFrame(linhas, columns=colunas_saida)
+
+
+def _titulo_mapa_amostra(nome_dataset: str, nome_imagem: str, label: str, analise: str) -> str:
+    datasets = {"casia": "CASIA v1", "columbia": "Columbia"}
+    splice_por_label = {"4cam_auth": "Sem splicing", "4cam_splc": "Com splicing"}
+    analises = {
+        "frequencia": "Frequência",
+        "geometrica": "Geométrica",
+        "bordas_e_sensores": "Bordas e sensores",
+    }
+    if nome_dataset not in datasets:
+        raise ValueError(f"Dataset de amostra desconhecido: {nome_dataset!r}")
+    if not nome_imagem:
+        raise ValueError("Nome da imagem de amostra não pode estar vazio")
+    if label not in splice_por_label:
+        raise ValueError(f"Rótulo de amostra desconhecido: {label!r}")
+    if analise not in analises:
+        raise ValueError(f"Análise de amostra desconhecida: {analise!r}")
+    return (
+        f"{datasets[nome_dataset]} - {Path(nome_imagem).name} - "
+        f"{splice_por_label[label]} - {analises[analise]}"
+    )
+
+
+def _adicionar_cabecalho_mapa(
+    mapa: np.ndarray,
+    titulo: str,
+    rotulos: tuple[str, ...],
+) -> np.ndarray:
+    import cv2
+
+    if mapa.ndim != 3 or mapa.shape[2] != 3 or not rotulos or mapa.shape[1] % len(rotulos):
+        raise ValueError("O mapa precisa ter três canais e largura igualmente divisível pelos rótulos.")
+
+    largura, altura_cabecalho = mapa.shape[1], 64
+    largura_painel = largura // len(rotulos)
+    cabecalho = np.full((altura_cabecalho, largura, 3), 255, dtype=np.uint8)
+    fonte = cv2.FONT_HERSHEY_SIMPLEX
+    cor = (35, 35, 35)
+    escala_titulo = 0.62
+    tamanho, _ = cv2.getTextSize(titulo, fonte, escala_titulo, 1)
+    if tamanho[0] > largura - 24:
+        escala_titulo *= (largura - 24) / tamanho[0]
+        tamanho, _ = cv2.getTextSize(titulo, fonte, escala_titulo, 1)
+    cv2.putText(
+        cabecalho, titulo, ((largura - tamanho[0]) // 2, 23), fonte, escala_titulo, cor, 1, cv2.LINE_AA,
+    )
+
+    for indice, rotulo in enumerate(rotulos):
+        escala_rotulo = 0.58
+        tamanho, _ = cv2.getTextSize(rotulo, fonte, escala_rotulo, 1)
+        if tamanho[0] > largura_painel - 12:
+            escala_rotulo *= (largura_painel - 12) / tamanho[0]
+            tamanho, _ = cv2.getTextSize(rotulo, fonte, escala_rotulo, 1)
+        x = indice * largura_painel + (largura_painel - tamanho[0]) // 2
+        cv2.putText(cabecalho, rotulo, (x, 53), fonte, escala_rotulo, cor, 1, cv2.LINE_AA)
+        if indice:
+            cv2.line(cabecalho, (indice * largura_painel, 32), (indice * largura_painel, 63), (190, 190, 190), 1)
+
+    return cv2.vconcat([cabecalho, mapa])
+
+
+def _ajustar_dimensoes_painel(imagem: np.ndarray, largura_alvo: int, altura_alvo: int) -> np.ndarray:
+    import cv2
+
+    if imagem.ndim != 3 or imagem.shape[2] != 3 or largura_alvo <= 0 or altura_alvo <= 0:
+        raise ValueError("A imagem precisa ter três canais e as dimensões alvo devem ser positivas.")
+
+    altura, largura = imagem.shape[:2]
+    escala = min(largura_alvo / largura, altura_alvo / altura)
+    nova_largura = min(largura_alvo, max(1, round(largura * escala)))
+    nova_altura = min(altura_alvo, max(1, round(altura * escala)))
+    interpolacao = cv2.INTER_AREA if escala < 1 else cv2.INTER_LINEAR
+    redimensionada = cv2.resize(imagem, (nova_largura, nova_altura), interpolation=interpolacao)
+    painel = np.full((altura_alvo, largura_alvo, 3), 255, dtype=imagem.dtype)
+    x = (largura_alvo - nova_largura) // 2
+    y = (altura_alvo - nova_altura) // 2
+    painel[y:y + nova_altura, x:x + nova_largura] = redimensionada
+    return painel
+
+
+def gerar_imagens_amostra(dir_saida: Path) -> list[Path]:
+    """Gera mapas das três análises para quatro imagens com painéis no tamanho CASIA."""
+    import cv2
+
+    raiz = Path(__file__).resolve().parent.parent
+    destino = Path(dir_saida) / "imagens"
+    arquivos_features = {
+        "ruido_haar_hh.csv": ["image_id", "label", "win_r", "win_c", "ruido_mad"],
+        "reamostragem_fft.csv": ["image_id", "label", "win_r", "win_c", "pico_reamostragem"],
+        "bordas_halo.csv": ["image_id", "label", "win_r", "win_c", "borda_halo"],
+        "ruido_prnu.csv": ["image_id", "label", "win_r", "win_c", "prnu_rms"],
+        "segmentos_linhas.csv": ["image_id", "label", "x1", "y1", "x2", "y2"],
+        "pontos_fuga.csv": ["image_id", "label", "vp1_x", "vp1_y", "vp2_x", "vp2_y"],
+    }
+    ausentes = [
+        raiz / caminho
+        for _, _, _, _, caminho in IMAGENS_AMOSTRA
+        if not (raiz / caminho).is_file()
+    ]
+    for dataset in {entrada[0] for entrada in IMAGENS_AMOSTRA}:
+        ausentes.extend(
+            raiz / "analysis_results" / "features" / dataset / nome
+            for nome in arquivos_features
+            if not (raiz / "analysis_results" / "features" / dataset / nome).is_file()
+        )
+    if ausentes:
+        print(f"[aviso] Mapas de exemplo não gerados; arquivos ausentes: {ausentes}")
+        return []
+
+    _, _, imagem_referencia_id, _, caminho_referencia = next(
+        entrada for entrada in IMAGENS_AMOSTRA if entrada[0] == "casia_v1"
+    )
+    dados_referencia = np.fromfile(str(raiz / caminho_referencia), dtype=np.uint8)
+    imagem_referencia = cv2.imdecode(
+        dados_referencia, cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION,
+    )
+    if imagem_referencia is None:
+        raise ValueError(f"Não foi possível ler a imagem CASIA de referência: {imagem_referencia_id}")
+    altura_alvo, largura_alvo = imagem_referencia.shape[:2]
+
+    cache: dict[tuple[str, str], pd.DataFrame] = {}
+
+    def linhas_csv(dataset: str, nome: str, image_id: str, label: str) -> pd.DataFrame:
+        chave = (dataset, nome)
+        if chave not in cache:
+            caminho = raiz / "analysis_results" / "features" / dataset / nome
+            cache[chave] = pd.read_csv(caminho, usecols=arquivos_features[nome])
+        tabela = cache[chave]
+        linhas = tabela[tabela["image_id"].astype(str) == image_id]
+        if linhas.empty:
+            raise ValueError(f"Imagem {image_id!r} não encontrada em {dataset}/{nome}")
+        if set(linhas["label"].astype(str)) != {label}:
+            raise ValueError(f"Rótulo inesperado para {image_id!r} em {dataset}/{nome}")
+        return linhas
+
+    def grade_janelas(linhas: pd.DataFrame, valor: str, image_id: str) -> np.ndarray:
+        coords = linhas[["win_r", "win_c"]].to_numpy(dtype=float)
+        valores = pd.to_numeric(linhas[valor], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(coords).all() or not np.equal(coords, np.floor(coords)).all():
+            raise ValueError(f"Coordenadas de janelas inválidas para {image_id!r}")
+        if not np.isfinite(valores).all():
+            raise ValueError(f"Valores não finitos em {valor} para {image_id!r}")
+        coords = coords.astype(int)
+        n_linhas, n_colunas = int(coords[:, 0].max()) + 1, int(coords[:, 1].max()) + 1
+        if len(linhas) != n_linhas * n_colunas or len(np.unique(coords, axis=0)) != len(linhas):
+            raise ValueError(f"Grade de janelas incompleta ou duplicada para {image_id!r}")
+        grade = np.empty((n_linhas, n_colunas), dtype=np.float32)
+        grade[coords[:, 0], coords[:, 1]] = valores
+        return grade
+
+    def mapa_colorido(grade: np.ndarray, largura: int, altura: int, mapa: int) -> np.ndarray:
+        normalizada = cv2.normalize(grade, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        ampliada = cv2.resize(normalizada, (largura, altura), interpolation=cv2.INTER_LINEAR)
+        return cv2.applyColorMap(ampliada, mapa)
+
+    def ajustar_painel(painel: np.ndarray) -> np.ndarray:
+        return _ajustar_dimensoes_painel(painel, largura_alvo, altura_alvo)
+
+    def salvar(caminho: Path, imagem: np.ndarray) -> None:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        sucesso, conteudo = cv2.imencode(".png", imagem)
+        if not sucesso:
+            raise OSError(f"Falha ao codificar imagem: {caminho}")
+        conteudo.tofile(str(caminho))
+
+    destinos = []
+    for dataset, nome_dataset, image_id, label, caminho_relativo in IMAGENS_AMOSTRA:
+        caminho_imagem = raiz / caminho_relativo
+        dados_imagem = np.fromfile(str(caminho_imagem), dtype=np.uint8)
+        imagem = cv2.imdecode(dados_imagem, cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+        if imagem is None:
+            raise ValueError(f"Não foi possível ler a imagem: {caminho_imagem}")
+        altura, largura = imagem.shape[:2]
+        imagem_cinza = cv2.cvtColor(imagem, cv2.COLOR_BGR2GRAY)
+        original_cinza = cv2.cvtColor(imagem_cinza, cv2.COLOR_GRAY2BGR)
+        base_features = raiz / "analysis_results" / "features" / dataset
+
+        ruido = linhas_csv(dataset, "ruido_haar_hh.csv", image_id, label)
+        reamostragem = linhas_csv(dataset, "reamostragem_fft.csv", image_id, label)
+        mapa_frequencia = cv2.hconcat([
+            ajustar_painel(original_cinza),
+            ajustar_painel(
+                mapa_colorido(grade_janelas(ruido, "ruido_mad", image_id), largura, altura, cv2.COLORMAP_INFERNO)
+            ),
+            ajustar_painel(
+                mapa_colorido(
+                    grade_janelas(reamostragem, "pico_reamostragem", image_id),
+                    largura, altura, cv2.COLORMAP_MAGMA,
+                )
+            ),
+        ])
+
+        bordas = linhas_csv(dataset, "bordas_halo.csv", image_id, label)
+        prnu = linhas_csv(dataset, "ruido_prnu.csv", image_id, label)
+        mapa_bordas_sensores = cv2.hconcat([
+            ajustar_painel(original_cinza),
+            ajustar_painel(
+                mapa_colorido(grade_janelas(bordas, "borda_halo", image_id), largura, altura, cv2.COLORMAP_TURBO)
+            ),
+            ajustar_painel(
+                mapa_colorido(grade_janelas(prnu, "prnu_rms", image_id), largura, altura, cv2.COLORMAP_VIRIDIS)
+            ),
+        ])
+
+        linhas = linhas_csv(dataset, "segmentos_linhas.csv", image_id, label)
+        pontos = linhas_csv(dataset, "pontos_fuga.csv", image_id, label)
+        if len(pontos) != 1:
+            raise ValueError(f"Esperada uma linha de pontos de fuga para {image_id!r}")
+        mapa_geometria = imagem.copy()
+        for linha in linhas.itertuples(index=False):
+            cv2.line(
+                mapa_geometria,
+                (int(round(linha.x1)), int(round(linha.y1))),
+                (int(round(linha.x2)), int(round(linha.y2))),
+                (0, 255, 0),
+                2,
+            )
+        for rotulo, col_x, col_y, cor in (
+            ("VP1", "vp1_x", "vp1_y", (0, 0, 255)),
+            ("VP2", "vp2_x", "vp2_y", (255, 0, 0)),
+        ):
+            x, y = float(pontos.iloc[0][col_x]), float(pontos.iloc[0][col_y])
+            if not np.isfinite(x) or not np.isfinite(y):
+                continue
+            ponto = (int(round(x)), int(round(y)))
+            if 0 <= ponto[0] < largura and 0 <= ponto[1] < altura:
+                cv2.circle(mapa_geometria, ponto, 10, cor, 2)
+                cv2.putText(
+                    mapa_geometria, rotulo, (min(ponto[0] + 12, largura - 50), max(ponto[1] - 8, 20)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, cor, 2,
+                )
+
+        mapa_geometria = ajustar_painel(mapa_geometria)
+        stem = f"{nome_dataset}_{Path(image_id).stem}"
+        for sufixo, mapa, rotulos in (
+            (
+                "frequencia", mapa_frequencia,
+                ("Imagem original", "Ruído Haar HH (MAD)", "Pico de reamostragem (FFT)"),
+            ),
+            ("geometrica", mapa_geometria, ("Segmentos de linhas e pontos de fuga",)),
+            (
+                "bordas_e_sensores", mapa_bordas_sensores,
+                ("Imagem original", "Borda de halo", "PRNU RMS"),
+            ),
+        ):
+            caminho = destino / f"{stem}_{sufixo}.png"
+            titulo = _titulo_mapa_amostra(nome_dataset, image_id, label, sufixo)
+            salvar(caminho, _adicionar_cabecalho_mapa(mapa, titulo, rotulos))
+            destinos.append(caminho)
+    print(f"[Imagens] {len(destinos)} mapas salvos em {destino}")
+    return destinos
 
 
 # ----------------------------------------------------------------------------
@@ -289,8 +729,16 @@ def _sig(p: float) -> str:
     return "sim" if (p == p and p < 0.05) else "não"
 
 
-def gerar_relatorio(metrica, por_cen, pares, contrastes, tab, entre, contr_entre, modo, n_boot) -> str:
+def gerar_relatorio(
+    metrica, por_cen, pares, contrastes, tab, entre, contr_entre, modo, n_boot, top_features,
+) -> str:
     L: list[str] = [f"# Comparação dos 7 cenários — {metrica.upper().replace('_', '-')}", ""]
+    por_cen = _rotular_cenarios(_ocultar_datasets_conjunto(por_cen))
+    pares = _rotular_cenarios(_ocultar_datasets_conjunto(pares))
+    contrastes = _rotular_cenarios(_ocultar_datasets_conjunto(contrastes))
+    contr_entre = _rotular_cenarios(contr_entre)
+    top_features = _rotular_cenarios(top_features)
+    tab_exibicao = _rotular_cenarios(_ocultar_datasets_conjunto(tab.reset_index()))
     if modo == "resumo":
         L += ["> **Modo reduzido**: não há `predicoes/`; sem bootstrap pareado por combinação. "
               "Rode o experimento de novo (os hiperparâmetros salvos são reaproveitados) para gerá-las.", ""]
@@ -298,8 +746,8 @@ def gerar_relatorio(metrica, por_cen, pares, contrastes, tab, entre, contr_entre
         L += [f"Bootstrap pareado por grupo de origem, {n_boot} réplicas, IC95% percentil, Holm nas comparações.", ""]
 
     L += ["## 1. Desempenho por combinação (treino → teste)", "",
-          tab.reset_index().rename(columns={"experimento": "exp", "dataset_treino": "treino",
-                                             "dataset_teste": "teste"}).pipe(_fmt), ""]
+          tab_exibicao.rename(columns={"experimento": "exp", "dataset_treino": "treino",
+                                       "dataset_teste": "teste"}).pipe(_fmt), ""]
 
     if len(por_cen):
         L += ["### Intervalos de confiança (95%)", ""]
@@ -338,12 +786,20 @@ def gerar_relatorio(metrica, por_cen, pares, contrastes, tab, entre, contr_entre
         L += [f"- Friedman: χ² = {st:.3f}, p = {p:.4f} ({_sig(p)} a 5%), blocos = {entre['n_blocos']}, "
               f"W de Kendall = {entre['kendall_w']:.3f}.", ""]
     L += ["Postos médios (1 = melhor) e média da métrica:", "",
-          _fmt(pd.DataFrame({"posto_medio": entre["postos_medios"], "media": entre["medias"]})
-               .sort_values("posto_medio").reset_index().rename(columns={"index": "cenario"})), ""]
+          _fmt(_rotular_cenarios(
+              pd.DataFrame({"posto_medio": entre["postos_medios"], "media": entre["medias"]})
+              .sort_values("posto_medio").reset_index().rename(columns={"index": "cenario"})
+          )), ""]
     L += [f"Com {entre['n_blocos']} combinações o menor p possível do Wilcoxon exato é "
           f"{entre['p_minimo_wilcoxon']:.4f}; após Holm (21 pares) é muito difícil rejeitar. "
           "Use a contagem de vitórias como evidência de consistência.", ""]
     L += ["Composto vs componentes agregando combinações:", "", _fmt(contr_entre), ""]
+
+    L += ["## 5. Cinco features mais importantes por modelo", ""]
+    if len(top_features):
+        L += ["Importância por redução média de impureza do Random Forest.", "", _fmt(top_features), ""]
+    else:
+        L += ["Nenhum modelo `.joblib` encontrado; as importâncias não foram geradas.", ""]
 
     L += ["## Limites", "",
           "- Combinações que reutilizam as mesmas imagens (holdout e as linhas `columbia`/`casia_v1` do conjunto) "
@@ -361,9 +817,10 @@ def _figura(tab: pd.DataFrame, caminho: Path, metrica: str) -> None:
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(1.3 * tab.shape[1] + 3, 0.5 * len(tab) + 2))
-    im = ax.imshow(tab.to_numpy(), cmap="viridis", vmin=0.4, vmax=1.0, aspect="auto")
-    ax.set_xticks(range(tab.shape[1]), tab.columns, rotation=30, ha="right")
-    ax.set_yticks(range(len(tab)), [" | ".join(map(str, i)) for i in tab.index])
+    vmin = 0.0 if metrica == "acuracia" else 0.4
+    im = ax.imshow(tab.to_numpy(), cmap="viridis", vmin=vmin, vmax=1.0, aspect="auto")
+    ax.set_xticks(range(tab.shape[1]), [_rotulo_cenario(c) for c in tab.columns], rotation=30, ha="right")
+    ax.set_yticks(range(len(tab)), [_rotulo_combinacao(i) for i in tab.index])
     for i in range(tab.shape[0]):
         for j in range(tab.shape[1]):
             v = tab.iat[i, j]
@@ -375,6 +832,22 @@ def _figura(tab: pd.DataFrame, caminho: Path, metrica: str) -> None:
     plt.close(fig)
 
 
+def _rotulo_combinacao(indice) -> str:
+    experimento, treino, teste = map(str, indice)
+    if "conjunto" in experimento.lower() and treino.startswith("conjunto("):
+        treino = "conjunto"
+    return " | ".join((experimento, treino, teste))
+
+
+def _ocultar_datasets_conjunto(df: pd.DataFrame) -> pd.DataFrame:
+    """Omite os nomes dos datasets no rótulo de treino do experimento conjunto."""
+    resultado = df.copy()
+    if {"experimento", "dataset_treino"} <= set(resultado.columns):
+        conjunto = resultado["experimento"].astype(str).str.lower().str.startswith("conjunto")
+        resultado.loc[conjunto, "dataset_treino"] = "conjunto"
+    return resultado
+
+
 # ----------------------------------------------------------------------------
 # Orquestração
 # ----------------------------------------------------------------------------
@@ -383,6 +856,20 @@ def analisar(dir_saida: Path, metrica: str = "roc_auc", n_boot: int = 2000, seed
     dir_saida = Path(dir_saida)
     destino = Path(dir_destino) if dir_destino else dir_saida / "comparacao_cenarios"
     destino.mkdir(parents=True, exist_ok=True)
+    imagens = gerar_imagens_amostra(dir_saida)
+    top_features = principais_features_modelos(dir_saida / "modelos")
+    if len(top_features):
+        top_features_exibicao = _rotular_cenarios(top_features)
+        top_features_exibicao.to_csv(destino / "top_5_features_por_modelo.csv", index=False)
+        (destino / "top_5_features_por_modelo.txt").write_text(
+            _formatar_top_features_txt(top_features), encoding="utf-8",
+        )
+        ARQUIVO_TABELA_FEATURES_TEX.parent.mkdir(parents=True, exist_ok=True)
+        ARQUIVO_TABELA_FEATURES_TEX.write_text(
+            _formatar_top_features_tex(top_features), encoding="utf-8",
+        )
+    else:
+        print(f"[aviso] Nenhum modelo .joblib encontrado em {dir_saida / 'modelos'}; sem importâncias de features.")
     dir_pred = dir_saida / "predicoes"
 
     if dir_pred.is_dir() and any(dir_pred.glob("*.csv")):
@@ -398,32 +885,50 @@ def analisar(dir_saida: Path, metrica: str = "roc_auc", n_boot: int = 2000, seed
         contrastes = pd.concat(todos_con, ignore_index=True)
         tab = por_cen.pivot_table(index=["experimento", "dataset_treino", "dataset_teste"],
                                   columns="cenario", values="valor", aggfunc="first")
+        tab_acuracia = tab if metrica == "acuracia" else _tabela_predicoes(dados, "acuracia")
     else:
         modo = "resumo"
         r = carregar_resumos(dir_saida, metrica)
         tab = r.pivot_table(index=["experimento", "dataset_treino", "dataset_teste"],
                             columns="cenario", values="valor", aggfunc="first")
+        if metrica == "acuracia":
+            tab_acuracia = tab
+        else:
+            acuracia = carregar_resumos(dir_saida, "acuracia")
+            tab_acuracia = acuracia.pivot_table(
+                index=["experimento", "dataset_treino", "dataset_teste"],
+                columns="cenario",
+                values="valor",
+                aggfunc="first",
+            )
         por_cen = pares = contrastes = pd.DataFrame()
 
     entre = analise_entre_combinacoes(tab)
     contr_entre = contrastes_entre_combinacoes(tab)
 
-    tab.to_csv(destino / f"tabela_{metrica}.csv")
+    _rotular_cenarios(tab).to_csv(destino / f"tabela_{metrica}.csv")
     if len(por_cen):
-        por_cen.to_csv(destino / f"{metrica}_por_cenario_ic.csv", index=False)
-        pares.to_csv(destino / f"{metrica}_pares_por_combinacao.csv", index=False)
-        contrastes.to_csv(destino / f"{metrica}_composto_vs_componentes.csv", index=False)
-    entre["pares"].to_csv(destino / f"{metrica}_pares_entre_combinacoes.csv", index=False)
-    contr_entre.to_csv(destino / f"{metrica}_composto_vs_componentes_global.csv", index=False)
+        _rotular_cenarios(por_cen).to_csv(destino / f"{metrica}_por_cenario_ic.csv", index=False)
+        _rotular_cenarios(pares).to_csv(destino / f"{metrica}_pares_por_combinacao.csv", index=False)
+        _rotular_cenarios(contrastes).to_csv(destino / f"{metrica}_composto_vs_componentes.csv", index=False)
+    _rotular_cenarios(entre["pares"]).to_csv(destino / f"{metrica}_pares_entre_combinacoes.csv", index=False)
+    _rotular_cenarios(contr_entre).to_csv(
+        destino / f"{metrica}_composto_vs_componentes_global.csv", index=False,
+    )
     try:
         _figura(tab, destino / f"mapa_{metrica}.png", metrica)
+        if metrica != "acuracia":
+            _figura(tab_acuracia, destino / "mapa_acuracia.png", "acuracia")
     except Exception as e:  # figura é opcional
         print(f"[aviso] figura não gerada: {e}")
-    relatorio = gerar_relatorio(metrica, por_cen, pares, contrastes, tab, entre, contr_entre, modo, n_boot)
+    relatorio = gerar_relatorio(
+        metrica, por_cen, pares, contrastes, tab, entre, contr_entre, modo, n_boot, top_features,
+    )
     (destino / f"relatorio_{metrica}.md").write_text(relatorio, encoding="utf-8")
     print(f"\n[Saída] {destino}")
     return {"tabela": tab, "entre": entre, "contrastes_global": contr_entre, "modo": modo,
-            "por_cenario": por_cen, "pares": pares, "contrastes": contrastes, "destino": destino}
+            "por_cenario": por_cen, "pares": pares, "contrastes": contrastes,
+            "top_features": top_features, "imagens": imagens, "destino": destino}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -438,5 +943,9 @@ def _parser() -> argparse.ArgumentParser:
 
 
 if __name__ == "__main__":
-    a = _parser().parse_args()
-    analisar(Path(a.dir), a.metrica, a.n_boot, a.seed, Path(a.destino) if a.destino else None)
+    tempo_inicio_total = time.perf_counter()
+    try:
+        a = _parser().parse_args()
+        analisar(Path(a.dir), a.metrica, a.n_boot, a.seed, Path(a.destino) if a.destino else None)
+    finally:
+        print(f"\n[Tempo de execução total] {time.perf_counter() - tempo_inicio_total:.2f}s")

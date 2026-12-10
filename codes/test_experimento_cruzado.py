@@ -14,6 +14,7 @@ def test_sete_cenarios_sem_colunas_duplicadas():
     assert len(ec.CENARIOS_FEATURES) == 7
     for nome, cols in ec.CENARIOS_FEATURES.items():
         assert len(cols) == len(set(cols)), nome
+        assert "n_janelas" not in cols, nome
     assert set(ec.CENARIOS_FEATURES["frequencia+geometrica+misto"]) == (
         set(ec.FEATURES_FREQUENCIA) | set(ec.FEATURES_GEOMETRICA) | set(ec.FEATURES_MISTO)
     )
@@ -528,6 +529,7 @@ def test_experimentos_ponta_a_ponta(tmp_path, rapido):
     saida = raiz / "saida"
     assert {p.name for p in saida.glob("*.csv")} == {
         "resumo_cruzado.csv", "resumo_holdout_70_30.csv", "resumo_conjunto_70_30.csv"}
+    assert list((saida / "modelos").glob("*.joblib"))
 
     cruz, hold, conj = res["cruzado"], res["holdout"], res["conjunto"]
     assert len(cruz) == 2 * 2 and len(hold) == 2 * 2 and len(conj) == 2 * 3  # datasets x cenários x testes
@@ -606,6 +608,8 @@ def test_parser_padroes_e_opcoes():
     a = p.parse_args([])
     assert a.experimentos == ["cruzado", "holdout", "conjunto"] and a.frac_teste == 0.30
     assert a.purgar_treino is False and a.agrupamento == "auto"
+    assert a.salvar_modelos is True
+    assert p.parse_args(["--nao-salvar-modelos"]).salvar_modelos is False
     b = p.parse_args(["--experimentos", "holdout", "conjunto", "--frac-teste", "0.2", "--purgar-treino",
                       "--busca", "random", "--n-iter", "5"])
     assert b.experimentos == ["holdout", "conjunto"] and b.frac_teste == 0.2 and b.purgar_treino
