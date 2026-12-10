@@ -1,5 +1,5 @@
 \listfiles
-\documentclass[12pt,a4paper]{article}
+\documentclass[11pt,a4paper]{article}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -13,7 +13,7 @@
 
 \geometry{margin=2.5cm}
 \graphicspath{{../../analysis_results/cross_dataset/comparacao_cenarios/}{../../analysis_results/cross_dataset/imagens/}}
-\setlength{\parskip}{0.5em}
+\setlength{\parskip}{0.25em}
 
 \newcommand{\VP}[1]{\mathit{VP}_{#1}}
 
@@ -108,7 +108,7 @@ As três análises são executadas em módulos separados e produzem registros lo
 
 \subsubsection{Columbia}
 
-O conjunto de Hsu e Chang \cite{hsu06crfcheck} reúne 183 imagens autênticas (diretório \texttt{4cam\_auth}) e 180 imagens com \textit{splicing} (\texttt{4cam\_splc}), totalizando 363 imagens originais em TIFF sem compressão. A documentação do conjunto informa dimensões de $757 \times 568$ a $1152 \times 768$ pixels; na cópia local também há imagens com dimensões fora desse intervalo literal, como $747 \times 625$, $914 \times 784$, $947 \times 773$ e $768 \times 1152$ pixels. Considera-se autêntica a imagem capturada por uma única câmera.\footnote{Credits for the use of the Columbia Image Splicing Detection Evaluation Dataset are given to the DVMM Laboratory of Columbia University, CalPhotos Digital Library and the photographers listed in \url{http://www.ee.columbia.edu/ln/dvmm/downloads/AuthSplicedDataSet/photographers.htm}.}
+O conjunto de Hsu e Chang \cite{hsu06crfcheck} reúne 183 imagens autênticas (diretório \path{4cam_auth}) e 180 imagens com \textit{splicing} (\path{4cam_splc}), totalizando 363 imagens originais em TIFF sem compressão. A documentação do conjunto informa dimensões de $757 \times 568$ a $1152 \times 768$ pixels; na cópia local também há imagens com dimensões fora desse intervalo literal, como $747 \times 625$, $914 \times 784$, $947 \times 773$ e $768 \times 1152$ pixels. Considera-se autêntica a imagem capturada por uma única câmera.\footnote{Credits for the use of the Columbia Image Splicing Detection Evaluation Dataset are given to the DVMM Laboratory of Columbia University, CalPhotos Digital Library and the photographers listed in \url{http://www.ee.columbia.edu/ln/dvmm/downloads/AuthSplicedDataSet/photographers.htm}.}
 
 As imagens foram feitas com quatro câmeras (Canon G3, Nikon D70, Canon XT e Kodak DCS330) e retratam principalmente cenas internas, como laboratórios, mesas e livros. Apenas 27 imagens (15\%) são externas, feitas em dia nublado, com iluminação semelhante à interna.
 
@@ -274,7 +274,7 @@ O modelo também é avaliado com o limiar fixo de $0{,}5$ e, para análise quali
 
 \paragraph{Métricas e incerteza.} São calculadas acurácia, acurácia balanceada, precisão, \textit{recall}, F1, MCC, ROC-AUC, PR-AUC (calculada como \textit{average precision}) e a matriz de confusão, com ênfase em ROC-AUC, PR-AUC, F1 e MCC, pois a acurácia isolada pode ser enganosa com prevalências diferentes. Os intervalos de confiança de 95\% por \textit{bootstrap} de grupos (500 reamostragens por padrão) são calculados para ROC-AUC e PR-AUC, que independem do limiar, e para F1 com o limiar fixo de $0{,}5$ e com o limiar selecionado na validação. O MCC é reportado sem intervalo por esse procedimento.
 
-\paragraph{Atalhos.} Características como a fração de blocos válidos, a disponibilidade da referência PRNU, o número de segmentos e de linhas e a soma dos comprimentos podem refletir diferenças estruturais entre os conjuntos. A opção \texttt{-{}-sem-atalhos} permite excluí-las; \texttt{n\_janelas} já foi retirada da configuração atual das variáveis. Como não foi feita uma comparação controlada com e sem as demais características, seu possível efeito permanece uma hipótese a investigar por ablação.
+\paragraph{Atalhos.} A fração de blocos válidos, a disponibilidade de referência PRNU e a quantidade e o comprimento dos segmentos podem refletir diferenças estruturais entre os conjuntos. A opção \texttt{-{}-sem-atalhos} permite excluí-las; \path{n_janelas} já foi retirada da configuração atual. Como não foi feita uma comparação controlada com e sem as demais características, seu possível efeito permanece uma hipótese a investigar por ablação.
 
 %============================================================
 \section{Desenvolvimento}
@@ -286,7 +286,7 @@ Os \textit{scripts} \texttt{frequency.py}, \texttt{geometry.py} e \texttt{mix.py
 
 \subsubsection{Implementação}
 
-O processo é executado por \texttt{rodar\_analise\_frequencia}. No fluxo principal, o ruído e a reamostragem são calculados por versões em lote: \texttt{\_ruido\_mad\_haar\_hh\_lote} e \texttt{\_score\_reamostragem\_lote}, respectivamente. As funções de referência por bloco usadas nos testes são \texttt{\_ruido\_mad\_haar\_hh} (ruído) e \texttt{\_calcular\_score\_reamostragem} (reamostragem). As imagens são lidas a partir dos bytes com \texttt{np.fromfile} e \texttt{cv2.imdecode}, e as janelas são extraídas com \texttt{sliding\_window\_view}. O ruído é calculado em lote; na reamostragem, o Sobel é aplicado a cada janela, enquanto as FFTs e estatísticas são processadas em lotes de até 256 janelas. Os testes comparam as versões em lote com as referências bloco a bloco para verificar que a otimização preserva os resultados.
+O processo é executado por \path{rodar_analise_frequencia}. No fluxo principal, o ruído e a reamostragem são calculados por versões em lote: \path{_ruido_mad_haar_hh_lote} e \path{_score_reamostragem_lote}, respectivamente. As funções de referência por bloco usadas nos testes são \path{_ruido_mad_haar_hh} (ruído) e \path{_calcular_score_reamostragem} (reamostragem). Os arquivos são lidos por \path{np.fromfile} e \path{cv2.imdecode}; as janelas são obtidas com \path{sliding_window_view}. O ruído é calculado em lote; na reamostragem, o Sobel é aplicado a cada janela, enquanto as FFTs e estatísticas são processadas em lotes de até 256 janelas. Os testes comparam as versões em lote com as referências bloco a bloco para verificar que a otimização preserva os resultados.
 
 \subsubsection{Saídas tabulares}
 
@@ -502,7 +502,7 @@ O diretório dos produtos é configurável pela opção \texttt{--saida}; por pa
   \label{tab:saidas-exp}
 \end{table}
 
-Com a fração padrão de teste de 30\%, os resumos são \texttt{resumo\_holdout\_70\_30.csv} e \texttt{resumo\_conjunto\_70\_30.csv}; seus sufixos mudam conforme a fração configurada. As predições têm uma linha por imagem de teste e registram experimento, conjuntos de treino e teste, cenário, \texttt{image\_id}, grupo (\texttt{grupo}), rótulo verdadeiro (\texttt{y\_true}), probabilidade prevista (\texttt{y\_proba}) e limiar escolhido no treino por validação cruzada (\texttt{limiar\_cv}). A ordem das imagens de teste é mantida entre cenários, permitindo comparações estatísticas pareadas.
+Com a fração padrão de teste de 30\%, os resumos são \path{resumo_holdout_70_30.csv} e \path{resumo_conjunto_70_30.csv}; seus sufixos mudam conforme a fração configurada. As predições têm uma linha por imagem de teste e registram experimento, conjuntos de treino e teste, cenário, \texttt{image\_id}, grupo (\texttt{grupo}), rótulo verdadeiro (\texttt{y\_true}), probabilidade prevista (\texttt{y\_proba}) e limiar escolhido no treino por validação cruzada (\texttt{limiar\_cv}). A ordem das imagens de teste é mantida entre cenários, permitindo comparações estatísticas pareadas.
 
 %============================================================
 \section{Resultados}
