@@ -66,7 +66,7 @@ holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_04.tif,canonxt_14,0,0
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_04_edgemask.jpg,canonxt_14,0,0.054944103550709146,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_04_edgemask_3.jpg,canonxt_14,0,0.05219638159914738,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_05.tif,canonxt_14,0,0.20729528581568535,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_05_edgemask.jpg,canonxt_14,0,0.08798526723683762,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_05_edgemask.jpg,canonxt_14,0,0.08798526723683764,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_05_edgemask_3.jpg,canonxt_14,0,0.0181472886980507,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_06.tif,canonxt_14,0,0.0565550488102212,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canonxt_14_sub_06_edgemask.jpg,canonxt_14,0,0.1489418503539106,0.37980523121531645
@@ -154,7 +154,7 @@ holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_03_edgemask.
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_03_edgemask_3.jpg,canong3_kodakdcs330,1,0.5325086824213496,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_04.tif,canong3_kodakdcs330,1,0.8294167258579999,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_04_edgemask.jpg,canong3_kodakdcs330,1,0.9847200310139329,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_04_edgemask_3.jpg,canong3_kodakdcs330,1,0.9478364469234187,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_04_edgemask_3.jpg,canong3_kodakdcs330,1,0.9478364469234186,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_05.tif,canong3_kodakdcs330,1,0.7665760392033613,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_05_edgemask.jpg,canong3_kodakdcs330,1,0.9794430881425376,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_05_edgemask_3.jpg,canong3_kodakdcs330,1,0.9362093456949221,0.37980523121531645
@@ -201,7 +201,7 @@ holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_18_edgemask_
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_19.tif,canong3_kodakdcs330,1,0.6752875997093382,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_19_edgemask.jpg,canong3_kodakdcs330,1,0.9833538998039059,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_19_edgemask_3.jpg,canong3_kodakdcs330,1,0.9270097444726941,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_20.tif,canong3_kodakdcs330,1,0.9191998662951079,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_20.tif,canong3_kodakdcs330,1,0.919199866295108,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_20_edgemask.jpg,canong3_kodakdcs330,1,0.9823114662682724,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_20_edgemask_3.jpg,canong3_kodakdcs330,1,0.7641664152462107,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,canong3_kodakdcs330_sub_21.tif,canong3_kodakdcs330,1,0.8347594218903829,0.37980523121531645
@@ -258,7 +258,7 @@ holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_07_edgemask_3.j
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_08.tif,nikond70_canonxt,1,0.5999674225360349,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_08_edgemask.jpg,nikond70_canonxt,1,0.9570778940473003,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_08_edgemask_3.jpg,nikond70_canonxt,1,0.9427032919420286,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_09.tif,nikond70_canonxt,1,0.8478466157443314,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_09.tif,nikond70_canonxt,1,0.8478466157443315,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_09_edgemask.jpg,nikond70_canonxt,1,0.9630164987413302,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_09_edgemask_3.jpg,nikond70_canonxt,1,0.6920997013248786,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_10.tif,nikond70_canonxt,1,0.6537753431942985,0.37980523121531645
@@ -283,7 +283,7 @@ holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_16.tif,nikond70
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_16_edgemask.jpg,nikond70_canonxt,1,0.9800392350103843,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_16_edgemask_3.jpg,nikond70_canonxt,1,0.6866399161143231,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_17.tif,nikond70_canonxt,1,0.290233018045138,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_17_edgemask.jpg,nikond70_canonxt,1,0.9395478444536397,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_17_edgemask.jpg,nikond70_canonxt,1,0.9395478444536396,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_17_edgemask_3.jpg,nikond70_canonxt,1,0.8323278504897065,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_18.tif,nikond70_canonxt,1,0.13361949258138608,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_18_edgemask.jpg,nikond70_canonxt,1,0.9970132087204004,0.37980523121531645
@@ -294,7 +294,7 @@ holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_19_edgemask_3.j
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_20.tif,nikond70_canonxt,1,0.2912283685210631,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_20_edgemask.jpg,nikond70_canonxt,1,0.9653664579110309,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_20_edgemask_3.jpg,nikond70_canonxt,1,0.6918590355190112,0.37980523121531645
-holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_21.tif,nikond70_canonxt,1,0.3297978656264297,0.37980523121531645
+holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_21.tif,nikond70_canonxt,1,0.3297978656264298,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_21_edgemask.jpg,nikond70_canonxt,1,0.9988453675278259,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_21_edgemask_3.jpg,nikond70_canonxt,1,0.9472010188445612,0.37980523121531645
 holdout_70_30,columbia (70%),columbia,misto,nikond70_canonxt_sub_22.tif,nikond70_canonxt,1,0.3513963234020378,0.37980523121531645

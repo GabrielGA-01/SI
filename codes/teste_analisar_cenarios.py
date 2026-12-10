@@ -44,14 +44,16 @@ def test_rotulos_exibidos_substituem_misto_sem_alterar_identificadores():
 
 
 def test_titulos_dos_mapas_identificam_origem_splice_e_metricas():
-    assert ac._titulo_mapa_amostra("casia", "4cam_auth", "frequencia") == (
-        "CASIA v1 - Sem splicing - Frequência"
+    assert ac._titulo_mapa_amostra("casia", "Au_nat_0075.jpg", "4cam_auth", "frequencia") == (
+        "CASIA v1 - Au_nat_0075.jpg - Sem splicing - Frequência"
     )
-    assert ac._titulo_mapa_amostra("columbia", "4cam_splc", "geometrica") == (
-        "Columbia - Com splicing - Geométrica"
+    assert ac._titulo_mapa_amostra("columbia", "imagem_splc_01.tif", "4cam_splc", "geometrica") == (
+        "Columbia - imagem_splc_01.tif - Com splicing - Geométrica"
     )
-    assert ac._titulo_mapa_amostra("columbia", "4cam_auth", "bordas_e_sensores") == (
-        "Columbia - Sem splicing - Bordas e sensores"
+    assert ac._titulo_mapa_amostra(
+        "columbia", "imagem_auth_01.tif", "4cam_auth", "bordas_e_sensores"
+    ) == (
+        "Columbia - imagem_auth_01.tif - Sem splicing - Bordas e sensores"
     )
 
     mapa = np.zeros((20, 300, 3), dtype=np.uint8)

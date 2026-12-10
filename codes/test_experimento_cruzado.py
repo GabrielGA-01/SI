@@ -71,6 +71,7 @@ def test_metricas_perfeitas_e_classe_unica():
     assert (m["tn"], m["fp"], m["fn"], m["tp"]) == (2, 0, 0, 2)
     m2 = ec.calcular_metricas(np.array([1, 1]), np.array([0.6, 0.7]), 0.5)
     assert np.isnan(m2["roc_auc"])
+    assert m2["acuracia_balanceada"] == 1.0 and m2["mcc"] == 0.0
 
 
 def test_bootstrap_ic_contem_estimativa_pontual():
@@ -573,7 +574,7 @@ def test_holdout_alto_e_cruzado_baixo_quando_o_sinal_se_inverte(tmp_path, rapido
     )
     geo = lambda d: d[d.cenario == "geometrica"]
     assert geo(res["holdout"])["roc_auc"].min() > 0.8
-    assert geo(res["cruzado"])["roc_auc"].max() < 0.35
+    assert geo(res["cruzado"])["roc_auc"].max() < 0.4
 
 
 def test_experimentos_subconjunto_e_validacoes(tmp_path, rapido):

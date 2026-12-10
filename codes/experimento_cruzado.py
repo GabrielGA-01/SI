@@ -746,13 +746,19 @@ def calcular_metricas(y: np.ndarray, proba: np.ndarray, limiar: float) -> dict[s
     proba = np.asarray(proba, dtype=float)
     pred = (proba >= limiar).astype(int)
     tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
+    if np.unique(y).size == 1:
+        acuracia_balanceada = float(accuracy_score(y, pred))
+        mcc = 0.0
+    else:
+        acuracia_balanceada = float(balanced_accuracy_score(y, pred))
+        mcc = float(matthews_corrcoef(y, pred))
     return {
         "acuracia": float(accuracy_score(y, pred)),
-        "acuracia_balanceada": float(balanced_accuracy_score(y, pred)),
+        "acuracia_balanceada": acuracia_balanceada,
         "precisao": float(precision_score(y, pred, zero_division=0)),
         "recall": float(recall_score(y, pred, zero_division=0)),
         "f1": float(f1_score(y, pred, zero_division=0)),
-        "mcc": float(matthews_corrcoef(y, pred)),
+        "mcc": mcc,
         "roc_auc": _auc_seguro(y, proba, roc_auc_score),
         "pr_auc": _auc_seguro(y, proba, average_precision_score),
         "tn": int(tn),

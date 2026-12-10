@@ -31,7 +31,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_01_edgemas
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_01_edgemask_3.jpg,canonxt_11,0,0.03430952539722345,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_02.tif,canonxt_11,0,0.2384490791221266,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_02_edgemask.jpg,canonxt_11,0,0.1687631984233514,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_02_edgemask_3.jpg,canonxt_11,0,0.3797908866556744,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_02_edgemask_3.jpg,canonxt_11,0,0.37979088665567445,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_03.tif,canonxt_11,0,0.20893190651496701,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_03_edgemask.jpg,canonxt_11,0,0.05118771035817529,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canonxt_11_sub_03_edgemask_3.jpg,canonxt_11,0,0.021565422667067922,0.5050164687723584
@@ -86,7 +86,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_01_sub_01_edg
 holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_02_sub_01.tif,kodakdcs330_02,0,0.5159351764007956,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_02_sub_01_edgemask.jpg,kodakdcs330_02,0,0.21547815721786812,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_02_sub_01_edgemask_3.jpg,kodakdcs330_02,0,0.12482231773181493,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_03_sub_01.tif,kodakdcs330_03,0,0.6362625902308201,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_03_sub_01.tif,kodakdcs330_03,0,0.63626259023082,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_03_sub_01_edgemask.jpg,kodakdcs330_03,0,0.6914793614815881,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,kodakdcs330_03_sub_01_edgemask_3.jpg,kodakdcs330_03,0,0.19879280368472757,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_01.tif,nikond70_05,0,0.11308900716978537,0.5050164687723584
@@ -96,7 +96,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_02.tif,ni
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_02_edgemask.jpg,nikond70_05,0,0.17073926775867387,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_02_edgemask_3.jpg,nikond70_05,0,0.04386943763429594,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_03.tif,nikond70_05,0,0.8063757615874947,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_03_edgemask.jpg,nikond70_05,0,0.41527271986301106,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_03_edgemask.jpg,nikond70_05,0,0.415272719863011,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_03_edgemask_3.jpg,nikond70_05,0,0.5778992412073752,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_04.tif,nikond70_05,0,0.13998059985610722,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_05_sub_04_edgemask.jpg,nikond70_05,0,0.018965084451228728,0.5050164687723584
@@ -125,7 +125,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_02_edgema
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_03.tif,nikond70_11,0,0.07932947395935408,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_03_edgemask.jpg,nikond70_11,0,0.06640555304610438,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_03_edgemask_3.jpg,nikond70_11,0,0.31546606631311724,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_04.tif,nikond70_11,0,0.5438397375018035,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_04.tif,nikond70_11,0,0.5438397375018036,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_04_edgemask.jpg,nikond70_11,0,0.09781702136550635,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_04_edgemask_3.jpg,nikond70_11,0,0.022745832008067637,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_05.tif,nikond70_11,0,0.6592443402038627,0.5050164687723584
@@ -138,7 +138,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_07.tif,ni
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_07_edgemask.jpg,nikond70_11,0,0.03387857317902983,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_07_edgemask_3.jpg,nikond70_11,0,0.003375914843193747,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_08.tif,nikond70_11,0,0.30305590055786696,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_08_edgemask.jpg,nikond70_11,0,0.07103913688317263,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_08_edgemask.jpg,nikond70_11,0,0.07103913688317265,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_08_edgemask_3.jpg,nikond70_11,0,0.08421707837827225,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_09.tif,nikond70_11,0,0.12298970066327859,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_11_sub_09_edgemask.jpg,nikond70_11,0,0.028501781699131725,0.5050164687723584
@@ -155,7 +155,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_0
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_04.tif,canong3_kodakdcs330,1,0.810189137897239,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_04_edgemask.jpg,canong3_kodakdcs330,1,0.9699896137217219,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_04_edgemask_3.jpg,canong3_kodakdcs330,1,0.9711115239116562,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_05.tif,canong3_kodakdcs330,1,0.7922857302350615,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_05.tif,canong3_kodakdcs330,1,0.7922857302350614,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_05_edgemask.jpg,canong3_kodakdcs330,1,0.9498525711641175,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_05_edgemask_3.jpg,canong3_kodakdcs330,1,0.8033574106163814,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_06.tif,canong3_kodakdcs330,1,0.8069069834566349,0.5050164687723584
@@ -173,7 +173,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_0
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_10.tif,canong3_kodakdcs330,1,0.8675333474614341,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_10_edgemask.jpg,canong3_kodakdcs330,1,0.8987369430404422,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_10_edgemask_3.jpg,canong3_kodakdcs330,1,0.767738780275457,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_11.tif,canong3_kodakdcs330,1,0.7839324726566766,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_11.tif,canong3_kodakdcs330,1,0.7839324726566765,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_11_edgemask.jpg,canong3_kodakdcs330,1,0.8983406411372421,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_11_edgemask_3.jpg,canong3_kodakdcs330,1,0.40842219184443346,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_12.tif,canong3_kodakdcs330,1,0.7809330536838792,0.5050164687723584
@@ -215,7 +215,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_2
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_23_edgemask_3.jpg,canong3_kodakdcs330,1,0.8936167795702883,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_24.tif,canong3_kodakdcs330,1,0.789009870242833,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_24_edgemask.jpg,canong3_kodakdcs330,1,0.9454993464709511,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_24_edgemask_3.jpg,canong3_kodakdcs330,1,0.9372822219053227,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_24_edgemask_3.jpg,canong3_kodakdcs330,1,0.9372822219053226,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_25.tif,canong3_kodakdcs330,1,0.9237284573443051,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_25_edgemask.jpg,canong3_kodakdcs330,1,0.875051377762518,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,canong3_kodakdcs330_sub_25_edgemask_3.jpg,canong3_kodakdcs330,1,0.6202168759761313,0.5050164687723584
@@ -248,7 +248,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_04_e
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_04_edgemask_3.jpg,nikond70_canonxt,1,0.9187945374851597,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_05.tif,nikond70_canonxt,1,0.7106268914133351,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_05_edgemask.jpg,nikond70_canonxt,1,0.2253540323127781,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_05_edgemask_3.jpg,nikond70_canonxt,1,0.7750667079443758,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_05_edgemask_3.jpg,nikond70_canonxt,1,0.7750667079443759,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_06.tif,nikond70_canonxt,1,0.2837543266484519,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_06_edgemask.jpg,nikond70_canonxt,1,0.5703379090990319,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_06_edgemask_3.jpg,nikond70_canonxt,1,0.5758376668450244,0.5050164687723584
@@ -264,7 +264,7 @@ holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_09_e
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_10.tif,nikond70_canonxt,1,0.6545844801871981,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_10_edgemask.jpg,nikond70_canonxt,1,0.9702038013719121,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_10_edgemask_3.jpg,nikond70_canonxt,1,0.6582848094393833,0.5050164687723584
-holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_11.tif,nikond70_canonxt,1,0.6839973853196952,0.5050164687723584
+holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_11.tif,nikond70_canonxt,1,0.683997385319695,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_11_edgemask.jpg,nikond70_canonxt,1,0.9784934602659281,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_11_edgemask_3.jpg,nikond70_canonxt,1,0.9311827053281995,0.5050164687723584
 holdout_70_30,columbia (70%),columbia,geometrica+misto,nikond70_canonxt_sub_12.tif,nikond70_canonxt,1,0.9225276380081427,0.5050164687723584
