@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex 2026.8.24)  10 DEC 2026 00:32
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex 2026.8.24)  10 DEC 2026 16:15
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -302,24 +302,24 @@ Package babel Info: 'brazil' activates 'portuges' shorthands.
 )
 \openout1 = `article.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 24.
+LaTeX Font Info:    ... okay on input line 24.
  (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
 \scratchcounter=\count317
@@ -373,168 +373,123 @@ File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Live
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
-Package hyperref Info: Link coloring OFF on input line 23.
+Package hyperref Info: Link coloring OFF on input line 24.
 (build/article.out) (build/article.out)
 \@outlinefile=\write3
 \openout3 = `article.out'.
 
-LaTeX Font Info:    Trying to load font information for U+msa on input line 26.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 27.
  (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 26.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 27.
  (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1
 
-{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-t1.enc}{/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}] [2] [3]
-Overfull \hbox (11.76384pt too wide) in paragraph at lines 90--91
-\T1/cmr/m/n/12 jun-tos Co-lum-bia e CA-SIA V1. O Co-lum-bia é o con-junto de Hsu e Chang [[]],
- []
-
-[4]
-<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png, id=274, 1156.32pt x 321.2pt>
+{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-t1.enc}{/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}] [2] [3] [4] [5]
+<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png, id=300, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png  used on input line 126.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png  used on input line 147.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png, id=275, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png, id=301, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png  used on input line 127.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png  used on input line 148.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png, id=276, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png, id=302, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png  used on input line 128.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png  used on input line 149.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png, id=277, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png, id=303, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png  used on input line 129.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png  used on input line 150.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
- [5] [6 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png (PNG copy)>]
-<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png, id=298, 385.44pt x 321.2pt>
+ [6] [7 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_frequencia.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png (PNG copy)>]
+<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png, id=323, 385.44pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png  used on input line 151.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png  used on input line 172.
 (pdftex.def)             Requested size: 106.98264pt x 89.1512pt.
-<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png, id=299, 385.44pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png, id=324, 385.44pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png  used on input line 152.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png  used on input line 173.
 (pdftex.def)             Requested size: 106.98264pt x 89.1512pt.
-<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png, id=300, 385.44pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png, id=325, 385.44pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png  used on input line 153.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png  used on input line 174.
 (pdftex.def)             Requested size: 106.98264pt x 89.1512pt.
-<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png, id=301, 385.44pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png, id=326, 385.44pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png  used on input line 154.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png  used on input line 175.
 (pdftex.def)             Requested size: 106.98264pt x 89.1512pt.
- [7 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png (PNG copy)>]
-<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png, id=316, 1156.32pt x 321.2pt>
+ [8 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_geometrica.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png (PNG copy)>]
+<../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png, id=341, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png  used on input line 184.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png  used on input line 205.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png, id=317, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png, id=342, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png  used on input line 185.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png  used on input line 206.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png, id=318, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png, id=343, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png  used on input line 186.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png  used on input line 207.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png, id=319, 1156.32pt x 321.2pt>
+<../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png, id=344, 1156.32pt x 321.2pt>
 File: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png  used on input line 187.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png  used on input line 208.
 (pdftex.def)             Requested size: 364.19667pt x 101.16383pt.
-
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
-[8] [9 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png (PNG copy)>] [10]
-Overfull \hbox (38.8041pt too wide) in paragraph at lines 270--270
-[]|\T1/cmtt/m/n/10.95 imagens_ignoradas_frequencia.csv|  
- []
-
-[11]
-Overfull \hbox (11.04631pt too wide) in paragraph at lines 289--290
-\T1/cmr/m/n/12 O lado maior alvo da nor-ma-li-za-ção de re-so-lu-ção é de-fi-nido pelo pa-râ-me-tro \T1/cmtt/m/n/12 lado_maior_alvo\T1/cmr/m/n/12 .
- []
-
-[12]
-Overfull \hbox (24.73862pt too wide) in paragraph at lines 355--355
-[]|\T1/cmtt/m/n/10.95 imagens_ignoradas_mista.csv|  
- []
-
-[13]
-Overfull \hbox (54.99748pt too wide) in paragraph at lines 374--375
-\T1/cmtt/m/n/12 bloco_valido \T1/cmr/m/n/12 ver-da-deiro são usa-das. O li-miar re-la-tivo é ati-vado pela op-ção \T1/cmtt/m/n/12 --frac-alto-relativo\T1/cmr/m/n/12 . 
- []
-
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
-
-Overfull \hbox (17.64322pt too wide) in paragraph at lines 399--400
-\T1/cmr/m/n/12 aná-lise de fre-quên-cia, a aná-lise ge-o-mé-trica, a aná-lise de bor-das e sen-so-res, o pré-processamento
- []
-
-[14] [15]
-Overfull \hbox (35.13612pt too wide) in paragraph at lines 424--425
-\T1/cmr/m/n/12 As eta-pas do ex-pe-ri-mento es-tão dis-tri-bu-í-das em fun-ções es-pe-cí-fi-cas de \T1/cmtt/m/n/12 experimento_cruzado.py\T1/cmr/m/n/12 ,
- []
-
-
-LaTeX Warning: `h' float specifier changed to `ht'.
-
-[16]
-<../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png, id=401, 874.467pt x 397.485pt>
+ [9 <../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/casia_Sp_S_NNN_T_txt0007_txt0007_0007_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_canonxt_08_sub_01_edgemask_3_bordas_e_sensores.png (PNG copy)> <../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_bordas_e_sensores.png (PNG copy)>] [10] [11] [12] [13] [14] [15] [16] [17]
+<../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png, id=427, 874.467pt x 397.485pt>
 File: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png  used on input line 487.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png  used on input line 508.
 (pdftex.def)             Requested size: 455.24411pt x 206.92992pt.
-<../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png, id=403, 874.467pt x 397.485pt>
+<../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png, id=429, 874.467pt x 397.485pt>
 File: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png Graphic file (type png)
 <use ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png>
-Package pdftex.def Info: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png  used on input line 494.
+Package pdftex.def Info: ../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png  used on input line 515.
 (pdftex.def)             Requested size: 455.24411pt x 206.92992pt.
- [17 <../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png>] (./top_5_features_por_modelo.tex
+ [18 <../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png> <../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png>] (./top_5_features_por_modelo.tex
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <10.95> not available
 (Font)              Font shape `T1/cmtt/m/n' tried instead on input line 9.
-) [18 <../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png>] [19] [20] [21] (build/article.bbl
+) [19] [20] [21] [22] (build/article.bbl
 Underfull \hbox (badness 1048) in paragraph at lines 25--26
 []\T1/cmr/m/n/12 DONG, J.; WANG, W.; TAN, T. CA-SIA image tam-pe-
  []
 
-[22]) [23] (build/article.aux)
+[23]) [24] (build/article.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-01-19>
  ***********
 Package rerunfilecheck Info: File `article.out' has not changed.
-(rerunfilecheck)             Checksum: FF95E62F98B202692CC4E469CB9C165D;9657.
+(rerunfilecheck)             Checksum: 60773F908B02587CCFCE3D026034FBA3;10122.
  ) 
 Here is how much of TeX's memory you used:
- 12022 strings out of 467533
- 192712 string characters out of 5422138
- 614992 words of memory out of 5000000
- 40617 multiletter control sequences out of 15000+600000
- 653984 words of font info for 109 fonts, out of 8000000 for 9000
+ 12033 strings out of 467533
+ 192873 string characters out of 5422138
+ 617062 words of memory out of 5000000
+ 40622 multiletter control sequences out of 15000+600000
+ 654297 words of font info for 110 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  75i,15n,79p,1295b,567s stack positions out of 10000i,1000n,20000p,200000b,200000s
-</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbi1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbi1440.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1440.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1728.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm2074.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti2074.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1200.pfb>
-Output written on build/article.pdf (23 pages, 3282716 bytes).
+</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbi1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbi1440.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1440.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1728.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1440.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm2074.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti2074.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1095.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1440.pfb>
+Output written on build/article.pdf (24 pages, 3326276 bytes).
 PDF statistics:
- 593 PDF objects out of 1000 (max. 8388607)
- 494 compressed objects within 5 object streams
- 145 named destinations out of 1000 (max. 500000)
- 479 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 626 PDF objects out of 1000 (max. 8388607)
+ 521 compressed objects within 6 object streams
+ 150 named destinations out of 1000 (max. 500000)
+ 511 words of extra memory for PDF output out of 10000 (max. 10000000)
 

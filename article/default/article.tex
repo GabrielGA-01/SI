@@ -17,8 +17,9 @@
 \newcommand{\VP}[1]{\mathit{VP}_{#1}}
 
 \title{Análises de Frequência, Geometria Projetiva e Bordas e Sensores para Detecção de \textit{Splicing}}
-\author{}
-\date{}
+\author{Gabriel Garcia Almeida\\
+\texttt{gabriel.almeida12@unifesp.br}}
+\date{Dezembro - 2026}
 
 \begin{document}
 
@@ -87,7 +88,7 @@ O halo de borda baseia-se na ideia de que um contorno recortado e inserido pode 
 
 \subsection{Classificação e conjuntos de dados}
 
-O classificador adotado é o \textit{Random Forest} \cite{breiman2001random}. Os experimentos usam os conjuntos Columbia e CASIA V1. O Columbia é o conjunto de Hsu e Chang \cite{hsu06crfcheck}, e o CASIA V1 é descrito por Dong, Wang e Tan \cite{Dong2013}.
+O classificador adotado é o \textit{Random Forest} \cite{breiman2001random}. Os experimentos empregam o Columbia, de Hsu e Chang \cite{hsu06crfcheck}, e o CASIA V1, descrito por Dong, Wang e Tan \cite{Dong2013}.
 
 \subsection{Limitações conceituais}
 
@@ -99,6 +100,26 @@ Os indicadores têm limitações. Compressão, filtros, câmeras distintas, supe
 As três análises são independentes e produzem registros locais, consolidados por uma etapa de pré-processamento em um único vetor de características por imagem, que é a entrada do classificador \textit{Random Forest}. Todas usam as classes \texttt{4cam\_auth} (autênticas) e \texttt{4cam\_splc} (recomposição), e as imagens são lidas a partir dos bytes do arquivo, o que permite nomes com caracteres não ASCII.
 
 %------------------------------------------------------------
+\subsection{Conjuntos de dados}
+
+\subsubsection{Columbia}
+
+O conjunto de Hsu e Chang \cite{hsu06crfcheck} reúne 183 imagens autênticas (diretório \texttt{4cam\_auth}) e 180 imagens com \textit{splicing} (\texttt{4cam\_splc}), todas sem compressão, com dimensões de $757 \times 568$ a $1152 \times 768$ pixels. Considera-se autêntica a imagem capturada por uma única câmera.
+
+As imagens foram feitas com quatro câmeras (Canon G3, Nikon D70, Canon XT e Kodak DCS330) e retratam principalmente cenas internas, como laboratórios, mesas e livros. Apenas 27 imagens (15\%) são externas, feitas em dia nublado, com iluminação semelhante à interna.
+
+Cada imagem autêntica provém de uma imagem maior dividida em até nove imagens menores, e as imagens com \textit{splicing} são criadas a partir das autênticas, sem pós-processamento, combinando regiões de duas câmeras (seis pares de câmeras, 30 imagens por par). As imagens autênticas trazem as informações EXIF completas, e o conjunto inclui máscaras de borda que indicam, em cada imagem, as regiões provenientes de cada câmera, próximas ou distantes da fronteira da recomposição.
+
+\subsubsection{CASIA V1}
+
+O CASIA V1 \cite{Dong2013} reúne imagens autênticas (rótulo \texttt{Au}) e adulteradas (rótulo \texttt{Sp}). Foram usadas todas as 1.721 imagens da cópia local, sendo 800 autênticas e 921 adulteradas, sem filtragem por rótulo ou subtipo.
+
+Todas estão em formato JPEG, ao contrário do Columbia, cujas imagens são sem compressão. As dimensões da cópia local não são fixas: 1.472 imagens medem $384 \times 256$ pixels, 244 medem $256 \times 384$ pixels e cinco têm outras dimensões (duas de $334 \times 500$, duas de $384 \times 246$ e uma de $600 \times 450$ pixels).
+
+As imagens autênticas distribuem-se em oito categorias de 100 imagens (animais, arquitetura, arte, personagens, natureza, plantas, cenas e texturas), indicadas no nome do arquivo (por exemplo, \texttt{Au\_nat\_0075}, de natureza). Já os nomes das imagens adulteradas seguem os padrões \texttt{Sp\_S\_...} e \texttt{Sp\_D\_...} (470 e 451 imagens, respectivamente); o projeto não documenta o significado desses códigos, e neste trabalho ambos são tratados como a classe positiva \texttt{Sp}, sem distinção.
+
+Por fim, a proveniência exata da cópia local (distribuição original ou versão derivada) não pôde ser confirmada pelos arquivos disponíveis.
+
 \subsection{Análise de frequência}
 
 As imagens são convertidas para níveis de cinza, sem aplicar a orientação EXIF, e divididas em janelas de $64 \times 64$ pixels com passo de 32 pixels (sobreposição de 50\%). Somente blocos com variância espacial $\sigma_B^2 \geq 25$ são considerados válidos, para que regiões homogêneas não sejam lidas como indício de adulteração.
@@ -206,7 +227,7 @@ As fontes são unidas por junções externas usando como chave o identificador d
 
 \paragraph{Características e cenários.} São três famílias independentes de características: frequência, geometria e bordas e sensores. Suas combinações não vazias formam sete cenários (Tabela~\ref{tab:cenarios}), que permitem avaliar o poder informativo de cada família, redundâncias e o ganho da combinação.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}lccc@{}}
@@ -258,7 +279,7 @@ O processo é executado por \texttt{rodar\_analise\_frequencia}, com funções e
 
 \subsubsection{Saídas tabulares}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{5cm}>{\raggedright\arraybackslash}p{9.5cm}@{}}
@@ -267,7 +288,7 @@ O processo é executado por \texttt{rodar\_analise\_frequencia}, com funções e
     \midrule
     \texttt{ruido\_haar\_hh.csv} & Identificador da imagem, classe, índices e coordenadas da janela, variância, indicador de bloco válido, MAD bruto e escore $z$ robusto \\
     \texttt{reamostragem\_fft.csv} & Mesmos campos estruturais, mais o pico espectral bruto e o escore $z$ robusto \\
-    \texttt{imagens\_ignoradas\_frequencia.csv} & Imagens excluídas (corrompidas ou menores que a janela), quando houver \\
+    \path{imagens_ignoradas_frequencia.csv} & Imagens excluídas (corrompidas ou menores que a janela), quando houver \\
     \bottomrule
   \end{tabular}
   \caption{Arquivos gerados pela análise de frequência.}
@@ -286,9 +307,9 @@ Opcionalmente, gera-se por imagem uma composição com a imagem em níveis de ci
 
 \subsubsection{Parâmetros e variáveis produzidas}
 
-O lado maior alvo da normalização de resolução é definido pelo parâmetro \texttt{lado\_maior\_alvo}. A análise gera os arquivos da Tabela abaixo.
+O lado maior alvo da normalização de resolução é definido pelo parâmetro \path{lado_maior_alvo}. A análise gera os arquivos da Tabela abaixo.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{10cm}@{}}
@@ -343,7 +364,7 @@ Esse controle é importante porque uma implementação incorreta poderia causar 
 
 \subsubsection{Saídas tabulares}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{10cm}@{}}
@@ -352,7 +373,7 @@ Esse controle é importante porque uma implementação incorreta poderia causar 
     \midrule
     \texttt{bordas\_halo.csv} & Coordenadas da janela, variância da textura, validade do bloco, razão de halo e escore $z$ robusto \\
     \texttt{ruido\_prnu.csv} & Coordenadas da janela, RMS do resíduo, correlação com o PRNU de referência, escores $z$ correspondentes e indicação da disponibilidade da referência \\
-    \texttt{imagens\_ignoradas\_mista.csv} & Imagens excluídas da análise de bordas e sensores \\
+    \path{imagens_ignoradas_mista.csv} & Imagens excluídas da análise de bordas e sensores \\
     \bottomrule
   \end{tabular}
   \caption{Arquivos gerados pela análise de bordas e sensores.}
@@ -371,9 +392,9 @@ Quando os mapas são habilitados, o módulo produz uma composição com a imagem
 
 \subsubsection{Componentes e colunas geradas}
 
-As etapas descritas na Metodologia são implementadas pelas funções da Tabela~\ref{tab:impl-pre}. As chaves de integração são as colunas \texttt{image\_id} e \texttt{label}, e o rótulo binário é armazenado em \texttt{alvo\_splicing}. O limiar absoluto de 2,5 é aplicado às colunas \texttt{z\_ruido}, \texttt{z\_reamostragem}, \texttt{z\_borda}, \texttt{z\_prnu\_rms} e \texttt{z\_prnu\_corr\_anomalia}, e somente janelas com \texttt{bloco\_valido} verdadeiro são usadas. O limiar relativo é ativado pela opção \texttt{-{}-frac-alto-relativo}.
+As etapas descritas na Metodologia são implementadas pelas funções da Tabela~\ref{tab:impl-pre}. As chaves de integração são \texttt{image\_id} e \texttt{label}; o rótulo binário é armazenado em \texttt{alvo\_\allowbreak splicing}. O limiar absoluto de 2,5 é aplicado às colunas \texttt{z\_\allowbreak ruido}, \texttt{z\_\allowbreak reamostragem}, \texttt{z\_\allowbreak borda}, \texttt{z\_\allowbreak prnu\_\allowbreak rms} e \texttt{z\_\allowbreak prnu\_\allowbreak corr\_\allowbreak anomalia}. Somente janelas com \texttt{bloco\_\allowbreak valido} verdadeiro são usadas. O limiar relativo é ativado pela opção \texttt{-\allowbreak{}-\allowbreak frac-\allowbreak alto-\allowbreak relativo}.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}@{}}
@@ -392,15 +413,15 @@ As etapas descritas na Metodologia são implementadas pelas funções da Tabela~
 
 \subsubsection{Controle de qualidade}
 
-A função \texttt{\_relatorio\_qualidade} avalia a quantidade de imagens por classe, a ausência de dados provenientes de cada análise, as colunas com mais de 50\% de valores ausentes e as colunas constantes. Essas verificações não removem as \textit{features} automaticamente: elas produzem avisos que permitem decisões metodológicas explícitas antes da modelagem. Uma análise que falha em muitas imagens de um \textit{dataset}, por exemplo, pode gerar uma coluna quase vazia, o que pode induzir aprendizado artificial ou piorar o treinamento.
+A função \path{_relatorio_qualidade} avalia a quantidade de imagens por classe, a ausência de dados provenientes de cada análise, as colunas com mais de 50\% de valores ausentes e as colunas constantes. Essas verificações não removem as \textit{features} automaticamente: elas produzem avisos que permitem decisões metodológicas explícitas antes da modelagem. Uma análise que falha em muitas imagens de um \textit{dataset}, por exemplo, pode gerar uma coluna quase vazia, o que pode induzir aprendizado artificial ou piorar o treinamento.
 
 \subsubsection{Fluxo integrado para o conjunto Columbia}
 
-A função \texttt{rodar\_pre\_processamento\_columbia} executa, em uma pasta temporária, a análise de frequência, a análise geométrica, a análise de bordas e sensores, o pré-processamento dos seis CSVs e a geração de \texttt{dataset\_features.csv}. Os mapas são desativados nesse fluxo, o que reduz o uso de armazenamento e mantém o processo voltado à geração de dados tabulares.
+A função \path{rodar_pre_processamento_columbia} executa, em uma pasta temporária, as três análises e o pré-processamento dos seis CSVs; ao final, gera \path{dataset_features.csv}. Os mapas são desativados nesse fluxo, o que reduz o uso de armazenamento e mantém o processo voltado à geração de dados tabulares.
 
 \subsubsection{Fluxo integrado para o CASIA V1}
 
-A função \texttt{rodar\_pre\_processamento\_casia} adapta o mesmo procedimento ao formato do CASIA. Os rótulos do CASIA são \texttt{Au}, para imagens autênticas, e \texttt{Sp}, para imagens com \textit{splicing}, e são temporariamente associados às fontes analíticas por $\texttt{Au} \mapsto \texttt{4cam\_auth}$ e $\texttt{Sp} \mapsto \texttt{4cam\_splc}$. As imagens são vinculadas ou copiadas para a estrutura esperada pelas análises e, em seguida, o fluxo segue estas etapas:
+A função \path{rodar_pre_processamento_casia} adapta o mesmo procedimento ao formato do CASIA. Os rótulos do CASIA são \texttt{Au}, para imagens autênticas, e \texttt{Sp}, para imagens com \textit{splicing}, e são temporariamente associados às fontes analíticas por $\texttt{Au} \mapsto \texttt{4cam\_auth}$ e $\texttt{Sp} \mapsto \texttt{4cam\_splc}$. As imagens são vinculadas ou copiadas para a estrutura esperada pelas análises e, em seguida, o fluxo segue estas etapas:
 \begin{enumerate}
   \item executa-se a análise de frequência;
   \item executa-se a análise geométrica;
@@ -421,9 +442,9 @@ O resultado do pré-processamento é \texttt{dataset\_features.csv}, com uma lin
 
 \subsubsection{Implementação}
 
-As etapas do experimento estão distribuídas em funções específicas de \texttt{experimento\_cruzado.py}, resumidas na Tabela~\ref{tab:funcoes-exp}.
+As etapas do experimento estão distribuídas em funções específicas de \path{experimento_cruzado.py}, resumidas na Tabela~\ref{tab:funcoes-exp}.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{6cm}>{\raggedright\arraybackslash}p{8.5cm}@{}}
@@ -456,7 +477,7 @@ As opções de agrupamento são \texttt{-{}-agrupamento componentes}, \texttt{-{
 
 O \textit{script} gera, no diretório \texttt{analysis\_results/cross\_dataset}, os produtos listados na Tabela~\ref{tab:saidas-exp}.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{6cm}>{\raggedright\arraybackslash}p{8.5cm}@{}}
@@ -480,7 +501,7 @@ As predições têm uma linha por imagem de teste, com experimento, conjunto de 
 %============================================================
 \section{Resultados}
 
-Os resultados são apresentados em mapas de calor que comparam os sete cenários (colunas) em cada combinação de experimento, conjunto de treino e conjunto de teste (linhas). A Figura~\ref{fig:roc-auc} mostra a ROC-AUC, uma métrica independente de limiar, e a Figura~\ref{fig:acuracia} mostra a acurácia, que depende do limiar de decisão. Cada célula traz um único valor, sem intervalo de confiança.
+Os resultados são apresentados em mapas de calor que comparam os sete cenários (colunas) em cada combinação de experimento, conjunto de treino e conjunto de teste (linhas). A Figura~\ref{fig:roc-auc} mostra a ROC-AUC, uma métrica independente de limiar, e a Figura~\ref{fig:acuracia} mostra a acurácia, que depende do limiar de decisão. Cada célula traz um único valor, sem intervalo de confiança. Nesta versão dos experimentos, a variável \texttt{n\_janelas}, que depende das dimensões da imagem, foi removida das características.
 
 \begin{figure}[htbp]
   \centering
@@ -496,15 +517,15 @@ Os resultados são apresentados em mapas de calor que comparam os sete cenários
   \label{fig:acuracia}
 \end{figure}
 
-\paragraph{\textit{Holdout} 70/30.} No Columbia, a análise de bordas e sensores alcançou ROC-AUC de 0,95 e acurácia de 0,86, contra 0,77 e 0,69 da análise de frequência e 0,61 e 0,58 da geométrica. No CASIA V1, os valores foram menores em todas as análises: 0,72 de ROC-AUC para bordas e sensores, 0,61 para frequência e 0,52 para geometria.
+\paragraph{\textit{Holdout} 70/30.} No Columbia, a análise de bordas e sensores alcançou ROC-AUC de 0,95 e acurácia de 0,87, contra 0,77 e 0,69 da análise de frequência e 0,61 e 0,58 da geométrica. No CASIA V1, os valores foram menores em todas as análises: 0,72 de ROC-AUC para bordas e sensores, 0,61 para frequência e 0,52 para geometria.
 
 \paragraph{Experimento conjunto.} Os valores acompanham os do \textit{holdout}. Na união dos conjuntos de teste, a ROC-AUC foi de 0,83 para bordas e sensores, 0,67 para frequência e 0,55 para geometria. Avaliado em cada conjunto, o modelo obteve cerca de 0,95 no Columbia e 0,72 no CASIA V1 com bordas e sensores.
 
-\paragraph{Experimento cruzado.} Em todos os cenários, a ROC-AUC ficou entre 0,29 e 0,49, ou seja, abaixo ou muito próxima de 0,5, e a acurácia entre 0,40 e 0,51. Isso ocorreu tanto no treino com CASIA V1 e teste no Columbia (ROC-AUC entre 0,29 e 0,49) quanto no sentido inverso (entre 0,41 e 0,49). As combinações com bordas e sensores, que lideram nos demais protocolos, também ficaram nessa faixa.
+\paragraph{Experimento cruzado.} Em todos os cenários, a ROC-AUC ficou entre 0,26 e 0,49, ou seja, abaixo ou muito próxima de 0,5, e a acurácia entre 0,40 e 0,51. Isso ocorreu tanto no treino com CASIA V1 e teste no Columbia (ROC-AUC entre 0,26 e 0,48) quanto no sentido inverso (entre 0,42 e 0,49). As combinações com bordas e sensores, que lideram nos demais protocolos, também ficaram nessa faixa.
 
 \paragraph{Combinações de análises.} Os cenários que incluem bordas e sensores tiveram desempenho praticamente igual ao dessa análise isolada (por exemplo, 0,94 a 0,95 de ROC-AUC no \textit{holdout} do Columbia). Já a combinação de frequência e geometria ficou próxima da frequência isolada (0,76 contra 0,77 no mesmo caso).
 
-\paragraph{Variáveis mais importantes.} A Tabela~\ref{tab:importancias} apresenta as cinco variáveis de maior importância do modelo que usa as três análises (frequência + geometria + bordas e sensores) em cada configuração de conjunto de dados. As duas primeiras configurações correspondem aos modelos treinados com todo o conjunto indicado, e as demais aos protocolos conjunto e \textit{holdout} 70/30. Nenhuma variável da análise geométrica aparece entre as cinco principais em qualquer configuração. Das 25 posições da tabela, 20 são de bordas e sensores e 5 são de frequência. Nos dois modelos com treino no CASIA V1, as cinco variáveis são de bordas e sensores, e a mediana da anomalia de correlação PRNU tem importância (0,115 e 0,093) muito acima das demais (cerca de 0,02). Nas configurações com Columbia, a importância é mais distribuída (0,03 a 0,05) e inclui o pico de reamostragem, da análise de frequência.
+\paragraph{Variáveis mais importantes.} A Tabela~\ref{tab:importancias} apresenta as cinco variáveis de maior importância do modelo que usa as três análises (frequência + geometria + bordas e sensores) em cada configuração de conjunto de dados. As duas primeiras configurações correspondem aos modelos treinados com todo o conjunto indicado, e as demais aos protocolos conjunto e \textit{holdout} 70/30. Nenhuma variável da análise geométrica aparece entre as cinco principais em qualquer configuração. Das 25 posições da tabela, 18 são de bordas e sensores e 7 são de frequência. Nos dois modelos com treino no CASIA V1, a mediana da anomalia de correlação PRNU tem importância (0,111 e 0,100) muito acima das demais (cerca de 0,02); no \textit{holdout} no CASIA V1, as cinco variáveis são do PRNU, e no modelo treinado com todo o CASIA V1 há ainda uma variável de frequência (\texttt{pico\_ream\_std}) e a textura mediana das janelas. Nas configurações com Columbia e no conjunto, a importância é mais distribuída (0,03 a 0,06) e inclui o pico de reamostragem, da análise de frequência, entre as primeiras posições.
 
 \input{top_5_features_por_modelo.tex}
 
@@ -519,7 +540,7 @@ Uma explicação plausível é que as características capturam diferenças espe
 
 \subsection{Desempenho de cada análise}
 
-Dentro de cada conjunto, as análises se ordenaram de forma consistente. A análise geométrica teve o pior desempenho, com ROC-AUC entre 0,52 e 0,61, próxima do acaso. Isso é coerente com sua dependência da presença de estruturas retas que convirjam em pontos de fuga, o que varia muito entre cenas e não ocorre em todas as imagens, e com o uso de parâmetros fixos em pixels, sensíveis à resolução. Em seguida vem a análise de frequência, com desempenho intermediário no Columbia (cerca de 0,76) e baixo no CASIA V1 (cerca de 0,61). A diferença entre os conjuntos pode estar ligada a efeitos como compressão e processamento posterior, que podem atenuar ou imitar os traços de ruído e reamostragem, embora isso não possa ser confirmado com estes dados.
+Dentro de cada conjunto, as análises se ordenaram de forma consistente. A análise geométrica teve o pior desempenho, com ROC-AUC entre 0,52 e 0,61, próxima do acaso. Isso é coerente com sua dependência da presença de estruturas retas que convirjam em pontos de fuga, o que varia muito entre cenas e não ocorre em todas as imagens, e com o uso de parâmetros fixos em pixels, sensíveis à resolução. Em seguida vem a análise de frequência, com desempenho intermediário no Columbia (cerca de 0,76) e baixo no CASIA V1 (cerca de 0,61). A diferença entre os conjuntos pode estar ligada a efeitos como compressão e processamento posterior, que podem atenuar ou imitar os traços de ruído e reamostragem; o CASIA V1 é composto por imagens JPEG, e o Columbia, por imagens sem compressão, mas isso não pode ser confirmado com estes dados.
 
 A análise de bordas e sensores teve o melhor desempenho em todos os protocolos dentro de um mesmo conjunto. Ela combina um indicador da estrutura visual da região recomposta (halo de borda) com um da origem da captura (PRNU), de modo que cobre sinais que as outras duas não observam diretamente.
 
@@ -529,21 +550,28 @@ Como o desempenho dos cenários combinados é praticamente o da melhor análise 
 
 \subsection{Origem das variáveis mais importantes}
 
-As variáveis da Tabela~\ref{tab:importancias} vêm de três grupos, definidos pela análise que as gera.
+As variáveis da Tabela~\ref{tab:importancias} vêm de quatro grupos, definidos pela análise que as gera.
 \begin{itemize}
-  \item \textbf{PRNU (bordas e sensores).} São a anomalia de correlação com a referência PRNU (\texttt{z\_prnu\_corr\_anom\_*}) e o RMS do resíduo (\texttt{prnu\_rms\_*}), que medem traços do processo de captura do sensor. Dominam os modelos treinados no CASIA V1, em que ocupam as cinco posições.
-  \item \textbf{Halo de borda (bordas e sensores).} São o halo bruto (\texttt{borda\_halo\_*}) e seus escores $z$ (\texttt{z\_borda\_*}), que medem a concentração de gradientes na janela em relação à vizinhança. Aparecem em todas as configurações com Columbia e no conjunto.
-  \item \textbf{Pico de reamostragem (frequência).} São o máximo e o desvio do pico espectral (\texttt{pico\_ream\_max} e \texttt{pico\_ream\_std}). O máximo é a segunda variável mais importante em três configurações (Columbia, conjunto e \textit{holdout} no Columbia). É a única contribuição da frequência, e nenhuma variável do ruído estimado pela sub-banda HH aparece entre as cinco principais.
+  \item \textbf{PRNU (bordas e sensores).} São a anomalia de correlação com a referência PRNU (\texttt{z\_prnu\_corr\_anom\_*}) e o RMS do resíduo (\texttt{prnu\_rms\_*}), que medem traços do processo de captura do sensor. Dominam os modelos treinados no CASIA V1: ocupam as cinco posições no \textit{holdout} e três das cinco no modelo com todo o conjunto. A mediana da anomalia de correlação é também a primeira variável do modelo conjunto.
+  \item \textbf{Halo de borda (bordas e sensores).} São o halo bruto (\texttt{borda\_halo\_*}) e seus escores $z$ (\texttt{z\_borda\_*}), que medem a concentração de gradientes na janela em relação à vizinhança. Aparecem no modelo com todo o Columbia, no \textit{holdout} no Columbia e no conjunto, e não aparecem nos modelos com CASIA V1.
+  \item \textbf{Pico de reamostragem (frequência).} São o máximo e o desvio do pico espectral (\texttt{pico\_ream\_max} e \texttt{pico\_ream\_std}). O máximo é a variável mais importante no Columbia e no \textit{holdout} no Columbia e a segunda no conjunto, e o desvio aparece também no modelo com todo o CASIA V1. É a única contribuição da frequência, e nenhuma variável do ruído estimado pela sub-banda HH aparece entre as cinco principais.
+  \item \textbf{Contexto das janelas (bordas e sensores).} Aparece apenas a textura mediana das janelas (\texttt{textura\_var\_mediana}), na quinta posição do modelo com todo o CASIA V1. Por ser uma estatística de contexto, e não uma medida direta de edição, sua presença pode refletir o conteúdo ou o tipo de imagem do conjunto, o que não pode ser confirmado com estes dados.
 \end{itemize}
-A variável \texttt{n\_janelas}, primeira do modelo treinado no Columbia, pertence ao grupo de bordas e sensores por fazer parte do contexto das janelas, mas é calculada a partir das dimensões da imagem e não mede evidência forense.
+Esse quadro é coerente com os desempenhos observados. Bordas e sensores concentra a maior parte das variáveis importantes, o que combina com ser a análise de melhor resultado e com a conclusão de que ela determina o desempenho dos cenários combinados. A geometria não contribui com nenhuma variável entre as principais, o que combina com seu pior desempenho. A frequência contribui por meio do pico de reamostragem em quatro das cinco configurações, e mais fortemente nas que incluem o Columbia, conjunto de dados em que ela teve desempenho intermediário; no CASIA V1, em que teve desempenho baixo, aparece apenas uma vez, na quinta posição por importância no modelo com todo o conjunto.
 
-Esse quadro é coerente com os desempenhos observados. Bordas e sensores concentra a maior parte das variáveis importantes, o que combina com ser a análise de melhor resultado e com a conclusão de que ela determina o desempenho dos cenários combinados. A geometria não contribui com nenhuma variável entre as principais, o que combina com seu pior desempenho. A frequência contribui apenas nos modelos com Columbia, conjunto de dados em que ela teve desempenho intermediário, e não nos modelos com CASIA V1, em que teve desempenho baixo.
-
-Há ressalvas na leitura. A importância indica o quanto uma variável contribui para as predições do modelo, e não a sua validade forense nem a direção do efeito, e variáveis correlacionadas dividem a importância entre si, de modo que outras fora das cinco primeiras podem ser igualmente informativas. O ranking também vale apenas para o cenário com as três análises. Além disso, a presença de \texttt{n\_janelas} no topo do modelo do Columbia sugere que a resolução pode estar sendo usada como atalho, o que, se for o caso, ajudaria a explicar a falha no experimento cruzado. Por fim, o peso de uma única variável nos modelos com CASIA V1 (a mediana da anomalia de correlação PRNU) indica dependência de poucas características ligadas à construção da referência PRNU por conjunto, o que também pode limitar a transferência entre conjuntos. Essas duas últimas explicações são hipóteses a verificar, por exemplo repetindo os experimentos sem os potenciais atalhos.
+Há ressalvas na leitura. A importância indica o quanto uma variável contribui para as predições do modelo, e não a sua validade forense nem a direção do efeito, e variáveis correlacionadas dividem a importância entre si, de modo que outras fora das cinco primeiras podem ser igualmente informativas. O ranking também vale apenas para o cenário com as três análises. Além disso, a remoção de \texttt{n\_janelas} eliminou um possível atalho de resolução, mas a falha no experimento cruzado persistiu, e outras variáveis (como a textura mediana das janelas e as ligadas à referência PRNU) podem ainda carregar informação específica de cada conjunto. Por fim, o peso de uma única variável nos modelos com CASIA V1 (a mediana da anomalia de correlação PRNU) indica dependência de poucas características ligadas à construção da referência PRNU por conjunto, o que também pode limitar a transferência entre conjuntos. Essas explicações são hipóteses a verificar, por exemplo repetindo os experimentos sem os potenciais atalhos.
 
 \subsection{Limitações}
 
 Os mapas de calor mostram um único valor por célula, sem incerteza. Para afirmar se as diferenças entre cenários são reais, é necessário usar os intervalos de confiança por \textit{bootstrap} de grupos e as comparações pareadas sobre as mesmas imagens, que o protocolo permite. Além disso, características ligadas à resolução e à disponibilidade da referência PRNU podem ter favorecido a análise de bordas e sensores dentro de cada conjunto, e o contraste entre o bom desempenho nesses protocolos e o fracasso no cruzado reforça a necessidade de verificar esse efeito. Por fim, o desempenho depende dos dois conjuntos usados, de tamanho e perfil limitados, e não deve ser extrapolado para outras câmeras, formatos e tipos de adulteração.
+
+\section{Conclusão}
+
+Este trabalho comparou a eficácia de um modelo \textit{Random Forest} na detecção de \textit{splicing} quando treinado com apenas uma das análises (frequência, geométrica ou de bordas e sensores) e quando treinado com a combinação delas, nos conjuntos Columbia e CASIA V1. Dentro de um mesmo conjunto, a análise de bordas e sensores obteve o melhor desempenho (ROC-AUC de 0,95 no Columbia e 0,72 no CASIA V1 no \textit{holdout} 70/30), seguida da análise de frequência e, por último, da geométrica, próxima do acaso. Os cenários combinados tiveram desempenho praticamente igual ao da melhor análise que contêm, de modo que, neste estudo, a combinação não trouxe ganho claro em relação ao uso isolado de bordas e sensores. As variáveis mais importantes vieram majoritariamente dessa análise, com destaque para o PRNU nos modelos treinados no CASIA V1, e nenhuma da análise geométrica figurou entre as cinco principais.
+
+O modelo, porém, não generalizou no experimento cruzado entre conjuntos: todos os cenários ficaram próximos ou abaixo do acaso, inclusive os que lideram nos demais protocolos. Assim, o bom desempenho dentro de cada conjunto não deve ser lido como capacidade geral de detectar \textit{splicing}, e as explicações levantadas (atalhos ligados à resolução e dependência da referência PRNU de cada conjunto) permanecem hipóteses. Os resultados valem para os dois conjuntos usados e são apresentados sem intervalos de confiança nos mapas de calor.
+
+Como trabalhos futuros, sugere-se verificar as hipóteses de atalhos, repetindo os experimentos sem as características ligadas à resolução e ao formato e com a referência PRNU construída de modo independente do conjunto; apresentar os intervalos de confiança por \textit{bootstrap} de grupos e as comparações pareadas já previstas no protocolo; ajustar os parâmetros fixos em pixels da análise geométrica à resolução das imagens; avaliar outros conjuntos de dados, câmeras, formatos e tipos de adulteração, com validação cruzada entre mais de dois conjuntos; e comparar o \textit{Random Forest} com outros classificadores, além de analisar a importância das variáveis em todos os cenários, e não apenas no das três análises.
 
 \bibliographystyle{abntex2-alf}
 \bibliography{referencias}

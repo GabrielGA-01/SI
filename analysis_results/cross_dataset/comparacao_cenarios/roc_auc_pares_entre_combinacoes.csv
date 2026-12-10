@@ -1,22 +1,22 @@
 cenario_a,cenario_b,delta_medio,vitorias_a,vitorias_b,empates,p,p_holm
 frequencia,frequencia+geometrica,0.007794965669315511,4,3,0,0.375,1.0
-frequencia,frequencia+geometrica+bordas e sensores,-0.08993894002506184,1,6,0,0.078125,1.0
-frequencia,frequencia+bordas e sensores,-0.09096649665208335,1,6,0,0.078125,1.0
+frequencia,frequencia+geometrica+bordas e sensores,-0.08896814718348951,1,6,0,0.078125,1.0
+frequencia,frequencia+bordas e sensores,-0.0857785455613315,1,6,0,0.109375,1.0
 frequencia,geometrica,0.07540360487339548,5,2,0,0.078125,1.0
-frequencia,geometrica+bordas e sensores,-0.11282805165391066,1,6,0,0.03125,0.59375
-frequencia,bordas e sensores,-0.11960644989611102,0,7,0,0.015625,0.328125
-frequencia+geometrica,frequencia+geometrica+bordas e sensores,-0.09773390569437734,2,5,0,0.078125,1.0
-frequencia+geometrica,frequencia+bordas e sensores,-0.09876146232139886,2,5,0,0.078125,1.0
+frequencia,geometrica+bordas e sensores,-0.1121850661854344,1,6,0,0.03125,0.625
+frequencia,bordas e sensores,-0.11270634618207657,0,7,0,0.015625,0.328125
+frequencia+geometrica,frequencia+geometrica+bordas e sensores,-0.09676311285280502,2,5,0,0.078125,1.0
+frequencia+geometrica,frequencia+bordas e sensores,-0.09357351123064703,2,5,0,0.109375,1.0
 frequencia+geometrica,geometrica,0.06760863920407997,5,2,0,0.078125,1.0
-frequencia+geometrica,geometrica+bordas e sensores,-0.12062301732322615,1,6,0,0.03125,0.59375
-frequencia+geometrica,bordas e sensores,-0.12740141556542653,1,6,0,0.03125,0.59375
-frequencia+geometrica+bordas e sensores,frequencia+bordas e sensores,-0.0010275566270215308,2,5,0,0.578125,1.0
-frequencia+geometrica+bordas e sensores,geometrica,0.16534254489845734,5,2,0,0.078125,1.0
-frequencia+geometrica+bordas e sensores,geometrica+bordas e sensores,-0.022889111628848824,4,3,0,0.9375,1.0
-frequencia+geometrica+bordas e sensores,bordas e sensores,-0.02966750987104919,2,5,0,0.078125,1.0
-frequencia+bordas e sensores,geometrica,0.16637010152547885,5,2,0,0.078125,1.0
-frequencia+bordas e sensores,geometrica+bordas e sensores,-0.021861555001827293,5,2,0,0.375,1.0
-frequencia+bordas e sensores,bordas e sensores,-0.02863995324402766,2,5,0,0.46875,1.0
-geometrica,geometrica+bordas e sensores,-0.18823165652730614,1,6,0,0.046875,0.75
-geometrica,bordas e sensores,-0.19501005476950647,1,6,0,0.046875,0.75
-geometrica+bordas e sensores,bordas e sensores,-0.006778398242200366,0,7,0,0.015625,0.328125
+frequencia+geometrica,geometrica+bordas e sensores,-0.11998003185474991,1,6,0,0.03125,0.625
+frequencia+geometrica,bordas e sensores,-0.1205013118513921,1,6,0,0.03125,0.625
+frequencia+geometrica+bordas e sensores,frequencia+bordas e sensores,0.003189601622157994,2,5,0,0.6875,1.0
+frequencia+geometrica+bordas e sensores,geometrica,0.164371752056885,5,2,0,0.078125,1.0
+frequencia+geometrica+bordas e sensores,geometrica+bordas e sensores,-0.023216919001944884,2,5,0,0.6875,1.0
+frequencia+geometrica+bordas e sensores,bordas e sensores,-0.023738198998587073,1,6,0,0.046875,0.796875
+frequencia+bordas e sensores,geometrica,0.161182150434727,5,2,0,0.078125,1.0
+frequencia+bordas e sensores,geometrica+bordas e sensores,-0.026406520624102876,4,3,0,0.578125,1.0
+frequencia+bordas e sensores,bordas e sensores,-0.026927800620745068,1,6,0,0.21875,1.0
+geometrica,geometrica+bordas e sensores,-0.18758867105882987,1,6,0,0.046875,0.796875
+geometrica,bordas e sensores,-0.18810995105547207,2,5,0,0.078125,1.0
+geometrica+bordas e sensores,bordas e sensores,-0.0005212799966421909,1,6,0,0.296875,1.0

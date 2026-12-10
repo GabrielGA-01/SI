@@ -3,16 +3,16 @@
     "rf__n_estimators": 400,
     "rf__max_depth": 10,
     "rf__min_samples_leaf": 1,
-    "rf__min_samples_split": 2,
-    "rf__max_features": "sqrt",
+    "rf__min_samples_split": 4,
+    "rf__max_features": "log2",
     "rf__class_weight": "balanced_subsample"
   },
   "meta": {
     "dataset_treino": "casia_v1 (70%)",
     "cenario": "geometrica+misto",
-    "n_features": 46,
+    "n_features": 45,
     "metrica_busca": "f1",
-    "score_cv": 0.6536426314824947,
+    "score_cv": 0.6721496433355139,
     "n_folds": 5,
     "random_state": 42,
     "modo_busca": "grid"

@@ -1,18 +1,18 @@
 {
   "best_params": {
     "rf__n_estimators": 500,
-    "rf__max_depth": 8,
+    "rf__max_depth": 10,
     "rf__min_samples_leaf": 1,
     "rf__min_samples_split": 4,
-    "rf__max_features": "sqrt",
-    "rf__class_weight": "balanced"
+    "rf__max_features": "log2",
+    "rf__class_weight": "balanced_subsample"
   },
   "meta": {
     "dataset_treino": "conjunto(columbia+casia_v1)",
     "cenario": "frequencia+misto",
-    "n_features": 58,
+    "n_features": 57,
     "metrica_busca": "f1",
-    "score_cv": 0.6579067836589664,
+    "score_cv": 0.7367777944358647,
     "n_folds": 5,
     "random_state": 42,
     "modo_busca": "grid"

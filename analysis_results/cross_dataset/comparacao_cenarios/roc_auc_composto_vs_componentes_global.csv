@@ -1,13 +1,13 @@
 composto,componente,n_combinacoes,delta_medio,vitorias_composto,derrotas_composto,p,p_holm
 frequencia+geometrica,frequencia,7,-0.007794965669315511,3,4,0.375,1.0
 frequencia+geometrica,geometrica,7,0.06760863920407997,5,2,0.078125,0.78125
-frequencia+geometrica+bordas e sensores,frequencia,7,0.08993894002506184,6,1,0.078125,0.78125
-frequencia+geometrica+bordas e sensores,geometrica,7,0.16534254489845734,5,2,0.078125,0.78125
-frequencia+geometrica+bordas e sensores,bordas e sensores,7,-0.02966750987104919,2,5,0.078125,0.78125
-frequencia+geometrica+bordas e sensores,frequencia+geometrica,7,0.09773390569437734,5,2,0.078125,0.78125
-frequencia+geometrica+bordas e sensores,frequencia+bordas e sensores,7,-0.0010275566270215308,2,5,0.578125,1.0
-frequencia+geometrica+bordas e sensores,geometrica+bordas e sensores,7,-0.022889111628848824,4,3,0.9375,1.0
-frequencia+bordas e sensores,frequencia,7,0.09096649665208335,6,1,0.078125,0.78125
-frequencia+bordas e sensores,bordas e sensores,7,-0.02863995324402766,2,5,0.46875,1.0
-geometrica+bordas e sensores,geometrica,7,0.18823165652730614,6,1,0.046875,0.515625
-geometrica+bordas e sensores,bordas e sensores,7,-0.006778398242200366,0,7,0.015625,0.1875
+frequencia+geometrica+bordas e sensores,frequencia,7,0.08896814718348951,6,1,0.078125,0.78125
+frequencia+geometrica+bordas e sensores,geometrica,7,0.164371752056885,5,2,0.078125,0.78125
+frequencia+geometrica+bordas e sensores,bordas e sensores,7,-0.023738198998587073,1,6,0.046875,0.5625
+frequencia+geometrica+bordas e sensores,frequencia+geometrica,7,0.09676311285280502,5,2,0.078125,0.78125
+frequencia+geometrica+bordas e sensores,frequencia+bordas e sensores,7,0.003189601622157994,2,5,0.6875,1.0
+frequencia+geometrica+bordas e sensores,geometrica+bordas e sensores,7,-0.023216919001944884,2,5,0.6875,1.0
+frequencia+bordas e sensores,frequencia,7,0.0857785455613315,6,1,0.109375,0.78125
+frequencia+bordas e sensores,bordas e sensores,7,-0.026927800620745068,1,6,0.21875,1.0
+geometrica+bordas e sensores,geometrica,7,0.18758867105882987,6,1,0.046875,0.5625
+geometrica+bordas e sensores,bordas e sensores,7,-0.0005212799966421909,1,6,0.296875,1.0
