@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex build/article"] 1796939483.62171 "build/article.aux" "build/article.bbl" "build/article" 1796939491.60177 0
+["bibtex build/article"] 1796952509.40739 "build/article.aux" "build/article.bbl" "build/article" 1796952848.37792 0
   "./referencias.bib" 1796935604.81393 4644 828fa7c5a1c322b5db76d5b1e1f3fd1b ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/abntex2/abntex2-alf.bst" 1543183680 60064 0819ac8568f9a482510a46e3a8a6f605 ""
-  "build/article.aux" 1796939491.11987 15094 c26f608134a7e90e8546c308f48edb4b "pdflatex"
+  "build/article.aux" 1796952848.00848 15209 6b976610f5fb8273589a3e88e08f613f "pdflatex"
   (generated)
   "build/article.bbl"
   "build/article.blg"
   (rewritten before read)
-["pdflatex"] 1796939489.68523 "/home/gabriel/Documents/Projects/SI/article/default/article.tex" "build/article.pdf" "article" 1796939491.60208 0
+["pdflatex"] 1796952846.97895 "/home/gabriel/Documents/Projects/SI/article/default/article.tex" "build/article.pdf" "article" 1796952848.37811 0
   "../../analysis_results/cross_dataset/comparacao_cenarios/mapa_acuracia.png" 1796927347.95231 152867 a7740a2d456bada20b305e06fd88d743 ""
   "../../analysis_results/cross_dataset/comparacao_cenarios/mapa_roc_auc.png" 1796927347.52431 152902 3230aa1231f2a4f57eb20e6cb7688edf ""
   "../../analysis_results/cross_dataset/imagens/casia_Au_nat_0075_bordas_e_sensores.png" 1796927321.32929 393401 fb9012e16bd9ec61622751eb5e5c7a7b ""
@@ -23,7 +23,7 @@
   "../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_frequencia.png" 1796927322.74346 72256 0602d6cd49f4db83a15fb6af2c61020f ""
   "../../analysis_results/cross_dataset/imagens/columbia_nikond70_canonxt_sub_04_edgemask_geometrica.png" 1796927322.74591 25068 554289bbf4abfe46e8fff6245e887f22 ""
   "/etc/texmf/web2c/texmf.cnf" 1787604002.91053 475 c0e671620eb5563b2130f56340a5fde8 ""
-  "/home/gabriel/Documents/Projects/SI/article/default/article.tex" 1796939477.80387 70393 d1b0e21a45660887a258f109cc1e4ed1 ""
+  "/home/gabriel/Documents/Projects/SI/article/default/article.tex" 1796952846.7197 61154 47c17a115e84bb69aa090a3d50b287f5 ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/ecbi1095.tfm" 1136768653 3072 19a65fbc725cfc66f5a5fc183b9d418b ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/ecbi1200.tfm" 1136768653 3072 ccae1a240ab272417e4399fe942df546 ""
@@ -176,10 +176,10 @@
   "/usr/share/texmf/web2c/texmf.cnf" 1769369718 41603 27f93b3067076450172040dcd57ca8b3 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1787606978 5541477 3118940318599480888143717dd32d64 ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1787606995 3639590 d220fa1d03b620397d9f0d63e45fd2a2 ""
-  "article.tex" 1796939477.80387 70393 d1b0e21a45660887a258f109cc1e4ed1 ""
-  "build/article.aux" 1796939491.11987 15094 c26f608134a7e90e8546c308f48edb4b "pdflatex"
-  "build/article.bbl" 1796939483.82629 4093 f373cd33709518ddd4042685d3dfbd23 "bibtex build/article"
-  "build/article.out" 1796939491.12787 10273 6b5cec0482af7bc74f9fb61e6844b4af "pdflatex"
+  "article.tex" 1796952846.7197 61154 47c17a115e84bb69aa090a3d50b287f5 ""
+  "build/article.aux" 1796952848.00848 15209 6b976610f5fb8273589a3e88e08f613f "pdflatex"
+  "build/article.bbl" 1796952509.65062 4054 b8ac89f665231435cd7fc0d0914f780b "bibtex build/article"
+  "build/article.out" 1796952848.01036 9096 07e111987ce5e3e03ce9facdeb01c559 "pdflatex"
   "top_5_features_por_modelo.tex" 1796927330.04681 2613 a3c7ef6a24fdf00290544d748877b326 ""
   (generated)
   "build/article.aux"
